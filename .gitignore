@@ -1,0 +1,14 @@
+# Build
+build/
+CMakeUserPresets.json
+*.user
+.cache/
+
+# Config locale (peut contenir des identifiants RPC)
+rivage.conf
+*.conf
+
+# Outils / éditeur
+.claude/
+.vscode/
+.idea/
