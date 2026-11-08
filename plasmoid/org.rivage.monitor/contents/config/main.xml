@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="host" type="String">
+      <label>Hôte du démon Transmission</label>
+      <default>localhost</default>
+    </entry>
+    <entry name="port" type="Int">
+      <label>Port RPC</label>
+      <default>9091</default>
+    </entry>
+    <entry name="username" type="String">
+      <label>Utilisateur</label>
+      <default></default>
+    </entry>
+    <entry name="password" type="String">
+      <label>Mot de passe</label>
+      <default></default>
+    </entry>
+    <entry name="pollSeconds" type="Int">
+      <label>Intervalle de rafraîchissement (s)</label>
+      <default>2</default>
+    </entry>
+  </group>
+</kcfg>

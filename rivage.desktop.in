@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Rivage
+GenericName=Client Transmission
+Comment=Interface pour transmission-daemon
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/rivage %U
+Icon=rivage
+Terminal=false
+Categories=Network;FileTransfer;P2P;Qt;KDE;
+MimeType=application/x-bittorrent;x-scheme-handler/magnet;
+StartupNotify=true

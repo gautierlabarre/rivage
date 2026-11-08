@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            { "Name": "Rivage" }
+        ],
+        "Category": "Online Services",
+        "Description": "Débit de réception, courbe et pause/reprise pour Transmission",
+        "EnabledByDefault": true,
+        "Icon": "folder-download",
+        "Id": "org.rivage.monitor",
+        "License": "GPL-3.0-or-later",
+        "Name": "Rivage",
+        "Version": "0.1"
+    },
+    "X-Plasma-API": "declarativeappletscript",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml"
+}
