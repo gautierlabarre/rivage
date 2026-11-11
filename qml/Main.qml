@@ -27,6 +27,10 @@ ApplicationWindow {
     Shortcut { sequence: StandardKey.Find; onActivated: search.forceActiveFocus() }
     Shortcut { sequence: "Ctrl+,"; onActivated: settingsDialog.open() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+    // Échap referme le panneau de détails
+    Shortcut { sequence: "Escape"; enabled: transmission.detailsId >= 0; onActivated: detailsPanel.close() }
+    // Ctrl+Z annule la dernière mise à la corbeille (proposé quelques secondes dans le toast)
+    Shortcut { sequence: StandardKey.Undo; enabled: transmission.undoAvailable; onActivated: transmission.undoTrash() }
 
     // Historique du débit de réception pour la courbe (1 point / seconde)
     property var speedHistory: new Array(90).fill(0)
@@ -64,7 +68,7 @@ ApplicationWindow {
     // Vitesse découpée en valeur + unité pour l'affichage en grand
     function speedParts(bps) {
         const s = transmission.formatSpeed(bps)
-        if (bps <= 0) return { value: "0", unit: "Ko/s" }
+        if (bps <= 0) return { value: "0", unit: "ko/s" }
         const i = s.indexOf(" ")
         return { value: s.substring(0, i), unit: s.substring(i + 1) }
     }
@@ -134,7 +138,7 @@ ApplicationWindow {
                 enabled: transmission.connected
                 active: transmission.altSpeedEnabled
                 tip: transmission.altSpeedEnabled
-                     ? qsTr("Mode lent activé (%1 Ko/s en réception, %2 Ko/s en envoi) — cliquer pour désactiver").arg(transmission.altSpeedDown).arg(transmission.altSpeedUp)
+                     ? qsTr("Mode lent activé (%1 ko/s en réception, %2 ko/s en envoi) — cliquer pour désactiver").arg(transmission.altSpeedDown).arg(transmission.altSpeedUp)
                      : qsTr("Activer le mode lent")
                 onClicked: transmission.setAltSpeed(!transmission.altSpeedEnabled)
             }
@@ -184,7 +188,7 @@ ApplicationWindow {
             border.color: Qt.alpha(Theme.error, 0.4)
             RowLayout {
                 anchors { fill: parent; leftMargin: 12; rightMargin: 6 }
-                Text { Layout.fillWidth: true; text: transmission.lastError; color: Theme.error; elide: Text.ElideRight; font.pixelSize: Theme.fontSmall + 1 }
+                Text { Layout.fillWidth: true; text: transmission.lastError; textFormat: Text.PlainText; color: Theme.error; elide: Text.ElideRight; font.pixelSize: Theme.fontSmall + 1 }
                 Button {
                     text: qsTr("Réglages")
                     onClicked: settingsDialog.open()
@@ -231,60 +235,24 @@ ApplicationWindow {
             }
         }
 
-        // Filtres : sélecteur segmenté
-        Rectangle {
+        // Filtres
+        SegmentedControl {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.sideMargin
             Layout.rightMargin: Theme.sideMargin
             Layout.topMargin: 12
             Layout.preferredHeight: Theme.controlHeight
-            radius: 8
-            color: Theme.surface
-            border.color: Theme.border
-
-            RowLayout {
-                anchors { fill: parent; margins: 2 }
-                spacing: 0
-
-                Repeater {
-                    model: [
-                        { key: "all",         label: qsTr("Tous") },
-                        { key: "downloading", label: qsTr("En cours") },
-                        { key: "seeding",     label: qsTr("Partage") },
-                        { key: "paused",      label: qsTr("Pause") },
-                        { key: "error",       label: qsTr("Erreurs") }
-                    ]
-                    delegate: AbstractButton {
-                        id: seg
-                        required property var modelData
-                        readonly property bool active: filter.category === modelData.key
-                        // « Erreurs » n'apparaît que s'il y en a
-                        visible: modelData.key !== "error" || transmission.model.errorCount > 0 || active
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        hoverEnabled: true
-                        onClicked: filter.category = modelData.key
-                        background: Rectangle {
-                            radius: 6
-                            color: seg.active ? Theme.segment : seg.hovered ? Qt.alpha(Theme.text, 0.06) : "transparent"
-                            border.color: seg.active ? Theme.border : "transparent"
-                        }
-                        contentItem: Text {
-                            // Libellé + nombre de torrents dans cet état (le nombre en plus discret)
-                            textFormat: Text.StyledText
-                            text: seg.modelData.label + "  <font color=\"" + Theme.textFaint + "\">"
-                                  + win.countFor(seg.modelData.key) + "</font>"
-                            color: seg.modelData.key === "error" ? Theme.error
-                                   : seg.active ? Theme.text : Theme.textMuted
-                            font.pixelSize: Theme.fontSize - 1
-                            fontSizeMode: Text.HorizontalFit
-                            minimumPixelSize: 9
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-                }
-            }
+            model: [
+                { key: "all",         label: qsTr("Tous") },
+                { key: "downloading", label: qsTr("En cours") },
+                { key: "seeding",     label: qsTr("Partage") },
+                { key: "paused",      label: qsTr("Pause") },
+                // « Erreurs » n'apparaît que s'il y en a
+                { key: "error",       label: qsTr("Erreurs"), danger: true, hidden: transmission.model.errorCount === 0 }
+            ]
+            current: filter.category
+            countFor: win.countFor
+            onSelected: (key) => filter.category = key
         }
 
         // Liste (fond « View », pleine largeur)
@@ -301,6 +269,15 @@ ApplicationWindow {
                 spacing: 0
                 model: filter
                 boundsBehavior: Flickable.StopAtBounds
+
+                // Réorganisation de la file (voir TorrentDelegate) : désactivée pendant une recherche,
+                // l'ordre affiché ne serait alors pas celui de la file
+                property int dragFrom: -1
+                property int dropIndex: -1
+                readonly property bool canReorder: search.text.length === 0 && transmission.connected
+                // Pendant le glissement, tous les délégués restent instanciés : celui qu'on tire ne doit pas
+                // être détruit quand le défilement automatique l'éloigne de la zone visible
+                cacheBuffer: dragFrom >= 0 ? contentHeight : 0
                 ScrollBar.vertical: ScrollBar {
                     id: vbar
                     policy: ScrollBar.AsNeeded
@@ -316,8 +293,8 @@ ApplicationWindow {
                 delegate: TorrentDelegate {
                     width: list.width
                     lastOpened: torrentId === win.lastOpenedId
-                    onDeleteFilesRequested: (id, name) => deleteDialog.ask(id, name)
                     onOpenRequested: (id) => win.lastOpenedId = id
+                    onDetailsRequested: (id, name) => { detailsPanel.torrentName = name; transmission.showDetails(id) }
                 }
 
                 add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200 } }
@@ -379,72 +356,101 @@ ApplicationWindow {
         }
     }
 
+    // Détails : recouvre la liste, l'en-tête (débit) reste visible
+    DetailsPanel {
+        id: detailsPanel
+        y: hero.height
+        width: parent.width
+        height: parent.height - hero.height
+    }
+
     AddDialog { id: addDialog }
     SettingsDialog { id: settingsDialog }
 
-    // Confirmation avant de supprimer les fichiers du disque (seule suppression irréversible)
-    Popup {
-        id: deleteDialog
-        property int torrentId
-        property string torrentName
-        function ask(id, name) { torrentId = id; torrentName = name; open() }
-
-        modal: true
-        anchors.centerIn: Overlay.overlay
-        width: Math.min(440, win.width - 48)
-        padding: 20
-        Overlay.modal: Rectangle { color: "#99000000" }
-        background: Rectangle { radius: Theme.radius; color: Theme.window; border.color: Theme.border }
-
-        contentItem: ColumnLayout {
-            spacing: 12
-            Text { text: qsTr("Supprimer les fichiers ?"); color: Theme.text; font { pixelSize: 17; weight: Font.DemiBold } }
-            Text { Layout.fillWidth: true; text: deleteDialog.torrentName; color: Theme.textMuted; elide: Text.ElideMiddle; font.pixelSize: Theme.fontSmall + 1 }
-            Text {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: qsTr("Le torrent est retiré de la liste et ses fichiers téléchargés sont supprimés du disque. Cette action est irréversible.")
-                color: Theme.error
-                font.pixelSize: Theme.fontSize
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                Item { Layout.fillWidth: true }
-                Button {
-                    text: qsTr("Annuler"); onClicked: deleteDialog.close()
-                    contentItem: Text { text: parent.text; color: Theme.textMuted; font.pixelSize: Theme.fontSize }
-                    background: Item {}
-                }
-                Button {
-                    text: qsTr("Supprimer")
-                    onClicked: { transmission.remove(deleteDialog.torrentId, true); deleteDialog.close() }
-                    contentItem: Text { text: parent.text; color: Theme.contrast(Theme.error); font { pixelSize: Theme.fontSize; weight: Font.DemiBold } horizontalAlignment: Text.AlignHCenter }
-                    leftPadding: 14; rightPadding: 14; topPadding: 6; bottomPadding: 6
-                    background: Rectangle { radius: Theme.radiusSmall; color: Theme.error }
-                }
-            }
-        }
-    }
-
-    // Notifications discrètes en bas
+    // Notifications discrètes en bas ; avec un bouton « Annuler » après un retrait
     Rectangle {
         id: toast
         property alias text: toastText.text
+        property bool undoMode: false
+        property var pending: []   // messages arrivés pendant qu'« Annuler » est affiché : ils passent ensuite
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 20 }
-        width: toastText.implicitWidth + 32
+        // La largeur du message, sans dépasser la fenêtre : un nom de torrent peut être très long, il est alors tronqué.
+        // Mesurée à part : l'implicitWidth d'un Text qui élide suit sa largeur déjà tronquée et le toast resterait trop étroit.
+        TextMetrics { id: toastMetrics; font: toastText.font; text: toastText.text }
+        width: Math.min(toastMetrics.advanceWidth + (undoMode ? undoButton.implicitWidth + toastRow.spacing : 0) + 34,
+                        win.width - 24)
         height: 36
         radius: 18
         color: Theme.surfaceHover
         border.color: Theme.border
         opacity: 0
-        Text { id: toastText; anchors.centerIn: parent; color: Theme.text; font.pixelSize: Theme.fontSize }
+        visible: opacity > 0   // masqué = ni visible ni cliquable
+
+        RowLayout {
+            id: toastRow
+            anchors { fill: parent; leftMargin: 16; rightMargin: 16 }
+            spacing: 12
+            Text {
+                id: toastText
+                Layout.fillWidth: true
+                textFormat: Text.PlainText   // contient des noms de torrents
+                elide: Text.ElideRight
+                color: Theme.text
+                font.pixelSize: Theme.fontSize
+            }
+            AbstractButton {
+                id: undoButton
+                visible: toast.undoMode
+                hoverEnabled: true
+                text: qsTr("Annuler")
+                onClicked: transmission.undoTrash()
+                contentItem: Text {
+                    text: undoButton.text
+                    color: Theme.accentLegible
+                    font { pixelSize: Theme.fontSize; weight: Font.DemiBold; underline: undoButton.hovered }
+                }
+                background: Item {}
+            }
+        }
         Behavior on opacity { NumberAnimation { duration: 180 } }
-        Timer { id: toastTimer; interval: 2600; onTriggered: toast.opacity = 0 }
-        function show(msg) { text = msg; opacity = 1; toastTimer.restart() }
+        Timer { id: toastTimer; interval: toast.undoMode ? 8000 : 2600; onTriggered: toast.next() }
+
+        function present(msg, withUndo) { undoMode = withUndo; text = msg; opacity = 1; toastTimer.restart() }
+        function show(msg) {
+            // Tant qu'une annulation est proposée on ne l'écrase pas (le bouton disparaîtrait alors que Ctrl+Z marche
+            // encore) : le message attend son tour
+            if (undoMode && transmission.undoAvailable) {
+                if (pending.length < 3) pending = pending.concat([msg])
+                return
+            }
+            present(msg, false)
+        }
+        function showUndo(msg) { present(msg, true) }
+        // Fin d'un toast : le message suivant en attente, sinon on masque
+        function next() {
+            if (pending.length > 0) {
+                const msg = pending[0]
+                pending = pending.slice(1)
+                present(msg, false)
+            } else {
+                opacity = 0
+            }
+        }
     }
+
+    // L'annulation n'est proposée que 8 secondes (le toast et Ctrl+Z disparaissent ensemble)
+    Timer { id: undoExpiry; interval: 8000; onTriggered: transmission.discardUndo() }
 
     Connections {
         target: transmission
         function onNotify(message) { toast.show(message) }
+        function onUndoOffered(message) { toast.showUndo(message); undoExpiry.restart() }
+        function onUndoAvailableChanged() {
+            // Annulé ou expiré : plus de bouton ; on passe au message en attente, ou on masque le toast
+            if (!transmission.undoAvailable) {
+                undoExpiry.stop()
+                if (toast.undoMode) toast.next()
+            }
+        }
     }
 }

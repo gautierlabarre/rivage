@@ -1,13 +1,32 @@
 #include <QDir>
 #include <QGuiApplication>
 #include <QUrl>
+#include <QWindow>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
 
 #include "kdecolors.h"
+#include "singleinstance.h"
 #include "torrentmodel.h"
 #include "transmissionclient.h"
+
+// Arguments de la ligne de commande -> éléments à ajouter. Un fichier devient une URL absolue ici, pendant qu'on
+// connaît encore le dossier courant du lancement (une instance déjà ouverte n'a pas le même).
+static QStringList itemsFromArguments(const QStringList &args)
+{
+    QStringList items;
+    for (const QString &arg : args) {
+        if (arg.isEmpty())
+            continue;
+        if (arg.startsWith(QLatin1String("magnet:")) || arg.startsWith(QLatin1String("http://"))
+            || arg.startsWith(QLatin1String("https://")))
+            items << arg;
+        else
+            items << QUrl::fromUserInput(arg, QDir::currentPath(), QUrl::AssumeLocalFile).toString();
+    }
+    return items;
+}
 
 int main(int argc, char *argv[])
 {
@@ -22,6 +41,12 @@ int main(int argc, char *argv[])
     app.setApplicationName("rivage");
     app.setApplicationDisplayName("Rivage");
     app.setDesktopFileName("rivage");
+
+    // Une seule fenêtre : si Rivage tourne déjà, il reçoit nos arguments et on s'arrête là
+    const QStringList items = itemsFromArguments(app.arguments().mid(1));
+    SingleInstance single;
+    if (!single.claim(items))
+        return 0;
 
     // Style "Basic" : aucun habillage imposé, tout le look vient de Theme.qml
     QQuickStyle::setStyle("Basic");
@@ -53,12 +78,30 @@ int main(int argc, char *argv[])
 #endif
 
     // Ouvert avec un .torrent ou un magnet (double-clic, navigateur) : on l'ajoute
-    for (const QString &arg : app.arguments().mid(1)) {
-        if (arg.startsWith(QLatin1String("magnet:")) || arg.startsWith(QLatin1String("http")))
-            client.addMagnet(arg);
-        else
-            client.addTorrentFile(QUrl::fromUserInput(arg, QDir::currentPath(), QUrl::AssumeLocalFile));
-    }
+    const auto add = [&client](const QStringList &list) {
+        for (const QString &item : list) {
+            if (item.startsWith(QLatin1String("magnet:")) || item.startsWith(QLatin1String("http://"))
+                || item.startsWith(QLatin1String("https://")))
+                client.addMagnet(item, true);
+            else
+                client.addTorrentFile(QUrl(item), true);
+        }
+    };
+    add(items);
+
+    // Un autre lancement : on ajoute ce qu'il apporte et on ramène la fenêtre (le compositeur peut se contenter
+    // de la signaler dans la barre des tâches s'il refuse de lui donner le focus)
+    QObject::connect(&single, &SingleInstance::received, &app, [&](const QStringList &list) {
+        add(list);
+        if (engine.rootObjects().isEmpty())
+            return;
+        if (auto *window = qobject_cast<QWindow *>(engine.rootObjects().first())) {
+            window->setWindowStates(window->windowStates() & ~Qt::WindowMinimized);
+            window->show();
+            window->raise();
+            window->requestActivate();
+        }
+    });
 
     return app.exec();
 }

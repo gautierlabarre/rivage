@@ -20,6 +20,8 @@ Popup {
         portField.text = transmission.port
         userField.text = transmission.username
         passField.text = transmission.password
+        ignoreCheck.checked = transmission.ignoreEnabled
+        ignoreField.text = transmission.ignorePatterns
         loadSession()
     }
 
@@ -60,6 +62,26 @@ Popup {
         wrapMode: Text.WordWrap
         color: Theme.textFaint
         font { family: Theme.fontFamily; pixelSize: Theme.fontSmall - 1 }
+    }
+    component Check: CheckBox {
+        id: cb
+        leftPadding: 0
+        indicator: Rectangle {
+            implicitWidth: 18; implicitHeight: 18
+            x: cb.leftPadding
+            y: (cb.height - height) / 2
+            radius: 4
+            color: cb.checked ? Theme.accent : Theme.surface
+            border.color: cb.checked ? Theme.accent : Theme.border
+            Text { anchors.centerIn: parent; visible: cb.checked; text: "✓"; color: Theme.accentText; font.pixelSize: 13; font.bold: true }
+        }
+        contentItem: Text {
+            text: cb.text
+            color: Theme.text
+            leftPadding: cb.indicator.width + 10
+            verticalAlignment: Text.AlignVCenter
+            font { family: Theme.fontFamily; pixelSize: Theme.fontSize }
+        }
     }
     component SectionTitle: Text {
         color: Theme.text
@@ -147,39 +169,43 @@ Popup {
                 Hint { text: qsTr("Au-delà, les torrents attendent leur tour. 0 = pas de limite : tous téléchargent en même temps.") }
 
                 // Mode lent
-                CheckBox {
+                Check {
                     id: slowCheck
                     Layout.topMargin: 4
                     text: qsTr("Mode lent")
-                    leftPadding: 0
-                    indicator: Rectangle {
-                        implicitWidth: 18; implicitHeight: 18
-                        x: slowCheck.leftPadding
-                        y: (slowCheck.height - height) / 2
-                        radius: 4
-                        color: slowCheck.checked ? Theme.accent : Theme.surface
-                        border.color: slowCheck.checked ? Theme.accent : Theme.border
-                        Text { anchors.centerIn: parent; visible: slowCheck.checked; text: "✓"; color: Theme.accentText; font.pixelSize: 13; font.bold: true }
-                    }
-                    contentItem: Text {
-                        text: slowCheck.text
-                        color: Theme.text
-                        leftPadding: slowCheck.indicator.width + 10
-                        verticalAlignment: Text.AlignVCenter
-                        font { family: Theme.fontFamily; pixelSize: Theme.fontSize }
-                    }
                 }
                 GridLayout {
                     columns: 2
                     columnSpacing: 12
                     rowSpacing: 8
                     Layout.fillWidth: true
-                    Label { text: qsTr("Réception max (Ko/s)") }
+                    Label { text: qsTr("Réception max (ko/s)") }
                     Field { id: slowDownField; placeholderText: "50"; validator: IntValidator { bottom: 1; top: 10000000 } inputMethodHints: Qt.ImhDigitsOnly }
-                    Label { text: qsTr("Envoi max (Ko/s)") }
+                    Label { text: qsTr("Envoi max (ko/s)") }
                     Field { id: slowUpField; placeholderText: "50"; validator: IntValidator { bottom: 1; top: 10000000 } inputMethodHints: Qt.ImhDigitsOnly }
                 }
                 Hint { text: qsTr("Quand le mode lent est actif, le débit est plafonné à ces valeurs. Le bouton tortue en haut de la fenêtre l'active ou le désactive d'un clic.") }
+            }
+
+            Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: Theme.border }
+
+            // ─── À l'ajout d'un torrent (réglage de Rivage, pas du démon) ───
+            SectionTitle { text: qsTr("À l'ajout d'un torrent") }
+
+            Check {
+                id: ignoreCheck
+                text: qsTr("Ne pas télécharger certains fichiers")
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                enabled: ignoreCheck.checked
+                opacity: enabled ? 1 : 0.5
+
+                Label { text: qsTr("Fichiers à décocher") }
+                Field { id: ignoreField; placeholderText: "*.nfo"; font.family: Theme.monoFamily }
+                Hint { text: qsTr("Noms séparés par des espaces ou des virgules ; * remplace n'importe quels caractères, sans tenir compte des majuscules (ex. *.nfo *sample* Thumbs.db). Avec un /, le motif vise le chemin dans le torrent, sans le dossier racine (ex. Sample/* pour tout un sous-dossier).") }
+                Hint { text: qsTr("Appliqué aux torrents ajoutés depuis Rivage (fichier .torrent, magnet, glisser-déposer), dès que la liste des fichiers est connue. Un torrent dont tous les fichiers correspondraient est laissé tel quel. Tu peux recocher un fichier dans Détails → Fichiers.") }
             }
 
             RowLayout {
@@ -208,6 +234,8 @@ Popup {
                                                              parseInt(parallelField.text) || 0,
                                                              dirField.text)
                         }
+                        transmission.ignoreEnabled = ignoreCheck.checked
+                        transmission.ignorePatterns = ignoreField.text.trim()
                         transmission.host = newHost
                         transmission.port = newPort
                         transmission.username = userField.text
