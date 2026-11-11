@@ -4,6 +4,9 @@ project(rivage VERSION 0.1 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+option(RIVAGE_BUILD_TESTS "Compiler les tests (puis : ctest --test-dir build)" OFF)
+option(RIVAGE_INSTALL_PLASMOID "Installer aussi le widget Plasma (share/plasma/plasmoids)" ON)
+
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2)
 qt_standard_project_setup()
 # Le module QML est embarqué dans l'exécutable (qrc:/qt/qml/Rivage) : l'application
@@ -12,11 +15,28 @@ if(COMMAND qt_policy)
     qt_policy(SET QTP0001 NEW)
 endif()
 
+# Logique sans interface (client RPC, modèles, règles d'ignore) : partagée avec les tests
+add_library(rivage_core STATIC
+    src/transmissionclient.h src/transmissionclient.cpp
+    src/jsonlistmodel.h src/jsonlistmodel.cpp
+    src/torrentmodel.h src/torrentmodel.cpp
+    src/jsonmodel.h src/jsonmodel.cpp
+    src/ignorerules.h src/ignorerules.cpp
+)
+target_include_directories(rivage_core PUBLIC src)
+target_link_libraries(rivage_core PUBLIC Qt6::Core Qt6::Gui Qt6::Network)
+
+# Optionnel : permet de sélectionner le fichier dans Dolphin au double-clic
+find_package(Qt6 QUIET COMPONENTS DBus)
+if(Qt6DBus_FOUND)
+    target_link_libraries(rivage_core PUBLIC Qt6::DBus)
+    target_compile_definitions(rivage_core PUBLIC HAVE_QTDBUS)
+endif()
+
 qt_add_executable(rivage
     src/main.cpp
-    src/transmissionclient.h src/transmissionclient.cpp
-    src/torrentmodel.h src/torrentmodel.cpp
     src/kdecolors.h src/kdecolors.cpp
+    src/singleinstance.h src/singleinstance.cpp
 )
 
 set(QML_SOURCES
@@ -25,7 +45,9 @@ set(QML_SOURCES
     qml/TorrentDelegate.qml
     qml/AddDialog.qml
     qml/SettingsDialog.qml
+    qml/DetailsPanel.qml
     qml/IconButton.qml
+    qml/SegmentedControl.qml
     qml/Sparkline.qml
 )
 # Les fichiers QML sont rangés dans qml/ mais exposés à la racine du module
@@ -42,14 +64,7 @@ qt_add_qml_module(rivage
 )
 
 target_link_libraries(rivage PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2)
-
-# Optionnel : permet de sélectionner le fichier dans Dolphin au double-clic
-find_package(Qt6 QUIET COMPONENTS DBus)
-if(Qt6DBus_FOUND)
-    target_link_libraries(rivage PRIVATE Qt6::DBus)
-    target_compile_definitions(rivage PRIVATE HAVE_QTDBUS)
-endif()
+    rivage_core Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 
 # Le .desktop contient le chemin absolu de l'exécutable : le lanceur n'a pas besoin que ~/.local/bin soit dans le PATH
 configure_file(rivage.desktop.in ${CMAKE_CURRENT_BINARY_DIR}/rivage.desktop @ONLY)
@@ -57,3 +72,12 @@ configure_file(rivage.desktop.in ${CMAKE_CURRENT_BINARY_DIR}/rivage.desktop @ONL
 install(TARGETS rivage RUNTIME DESTINATION bin)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/rivage.desktop DESTINATION share/applications)
 install(FILES icons/rivage.svg DESTINATION share/icons/hicolor/scalable/apps)
+if(RIVAGE_INSTALL_PLASMOID)
+    # Avec le préfixe ~/.local : même endroit que « kpackagetool6 --install » (relancer plasmashell ensuite)
+    install(DIRECTORY plasmoid/org.rivage.monitor DESTINATION share/plasma/plasmoids)
+endif()
+
+if(RIVAGE_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()

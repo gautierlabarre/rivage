@@ -49,7 +49,14 @@ QtObject {
 
     // Typo : police du bureau, mono pour les chiffres
     readonly property string fontFamily: Qt.application.font.family || "sans-serif"
-    readonly property string monoFamily: "JetBrains Mono, Hack, DejaVu Sans Mono, monospace"
+    // Première police à chasse fixe installée (Qt ne lit pas « A, B, C » comme une liste de repli : il retombait
+    // sur la police par défaut même quand Hack était là)
+    readonly property string monoFamily: {
+        const installed = Qt.fontFamilies()
+        for (const family of ["JetBrains Mono", "Hack", "DejaVu Sans Mono"])
+            if (installed.indexOf(family) >= 0) return family
+        return "monospace"
+    }
     readonly property int    fontSize:   13
     readonly property int    fontSmall:  11
     readonly property int    fontBig:    38

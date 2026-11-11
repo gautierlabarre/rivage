@@ -36,12 +36,12 @@ PlasmoidItem {
     readonly property bool inPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
                                     || Plasmoid.formFactor === PlasmaCore.Types.Vertical
 
-    // 1024 comme l'application Rivage (Ko/Mo/Go)
+    // 1000 comme Transmission et l'application Rivage (ko/Mo/Go)
     function fmt(bps) {
-        if (!(bps > 0)) return { value: "0", unit: "Ko/s" }
-        const units = ["o", "Ko", "Mo", "Go", "To"]
+        if (!(bps > 0)) return { value: "0", unit: "ko/s" }
+        const units = ["o", "ko", "Mo", "Go", "To"]
         let u = 0, v = bps
-        while (v >= 1024 && u < units.length - 1) { v /= 1024; ++u }
+        while (v >= 1000 && u < units.length - 1) { v /= 1000; ++u }
         return { value: u === 0 ? Math.round(v).toString() : v.toFixed(1).replace(".", ","), unit: units[u] + "/s" }
     }
     readonly property var down: fmt(downSpeed)
