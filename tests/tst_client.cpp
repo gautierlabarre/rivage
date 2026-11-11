@@ -339,9 +339,52 @@ private slots:
         const QJsonObject add = d->served.at(d->find("torrent-add")).args;
         QCOMPARE(add.value("filename").toString(), QStringLiteral("magnet:?xt=urn:btih:def"));   // espaces retirés
         QVERIFY(!add.contains("paused"));
-        QTRY_VERIFY_WITH_TIMEOUT(d->find("torrent-set", FakeDaemon::forId(8)) >= 0, 6000);
-        QCOMPARE(d->served.at(d->find("torrent-set", FakeDaemon::forId(8))).args.value("files-unwanted").toArray(), QJsonArray{1});
+        // Bridé dès l'ajout, puis décoché + libéré dans une même requête une fois les métadonnées là
+        const auto isThrottle = [](const QJsonObject &a) { return a.value("downloadLimited").toBool(); };
+        QTRY_VERIFY_WITH_TIMEOUT(d->find("torrent-set", [](const QJsonObject &a) { return a.contains("files-unwanted"); }) >= 0, 6000);
+        const int throttle = d->find("torrent-set", [&](const QJsonObject &a) { return FakeDaemon::forId(8)(a) && isThrottle(a); });
+        const int sort = d->find("torrent-set", [](const QJsonObject &a) { return a.contains("files-unwanted"); });
+        QVERIFY(throttle >= 0 && sort > throttle);
+        QCOMPARE(d->served.at(throttle).args.value("downloadLimit").toInt(), 1);
+        QCOMPARE(d->served.at(sort).args.value("files-unwanted").toArray(), QJsonArray{1});
+        QCOMPARE(d->served.at(sort).args.value("downloadLimited").toBool(true), false);
         QCOMPARE(d->count("torrent-start"), 0);
+    }
+
+    void magnetWithNothingToIgnoreIsStillReleased()
+    {
+        startClient();
+        d->handlers["torrent-add"] = [](const QJsonObject &) {
+            return FakeDaemon::ok({{"torrent-added", QJsonObject{{"id", 8}, {"name", "M"}, {"hashString", "abc"}}}});
+        };
+        d->handlers["torrent-get"] = [&](const QJsonObject &a) {
+            if (a.value("ids").toArray() == QJsonArray{8})
+                return FakeDaemon::ok({{"torrents", QJsonArray{QJsonObject{{"files", QJsonArray{QJsonObject{{"name", "M/a.mkv"}}}}}}}});
+            return d->defaultReply("torrent-get", a);
+        };
+        c->addMagnet("magnet:?xt=urn:btih:def");
+        const auto released = [](const QJsonObject &a) { return a.contains("downloadLimited") && !a.value("downloadLimited").toBool(); };
+        QTRY_VERIFY_WITH_TIMEOUT(d->find("torrent-set", released) >= 0, 6000);
+        QVERIFY(!d->served.at(d->find("torrent-set", released)).args.contains("files-unwanted"));
+        QVERIFY(QSettings().value("ignore/throttled").toStringList().isEmpty());
+    }
+
+    void staleThrottlesFromPreviousSessionAreReleased()
+    {
+        c.reset();
+        {   // pas startClient() : il efface les réglages et le journal du premier tour, où la libération a lieu
+            QSettings s;
+            s.clear();
+            s.setValue("rpc/host", "127.0.0.1");
+            s.setValue("rpc/port", int(d->port()));
+            s.setValue("ignore/throttled", QStringList{"deadbeef"});
+            s.sync();
+        }
+        c = std::make_unique<TransmissionClient>();
+        QTRY_VERIFY(d->find("torrent-set", [](const QJsonObject &a) {
+            return a.value("ids").toArray() == QJsonArray{"deadbeef"} && !a.value("downloadLimited").toBool(true);
+        }) >= 0);
+        QTRY_VERIFY(QSettings().value("ignore/throttled").toStringList().isEmpty());
     }
 
     void emptyMagnetIsIgnored()
