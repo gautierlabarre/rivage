@@ -150,6 +150,12 @@ private:
     void trackNewTorrent(const QJsonObject &added);
     void applyIgnoreRules(int id);
     void pollIgnoreRules();
+    // Pendant l'attente des métadonnées d'un magnet, le téléchargement est bridé à ~1 Ko/s (les métadonnées ne
+    // comptent pas dans la limite) pour ne pas récupérer les fichiers ignorés avant de les avoir décochés.
+    // `releaseThrottle` retire cette limite ; `releaseStaleThrottles` rattrape ceux qu'une fermeture de Rivage a laissés.
+    void releaseThrottle(int id);
+    void releaseStaleThrottles();
+    void saveThrottled();
     // Ajout commun au magnet et au .torrent. `filesKnown` : la liste des fichiers est connue dès l'ajout (.torrent) ;
     // le torrent est alors ajouté en pause, trié selon les motifs, puis démarré (rien ne se télécharge avant le tri).
     // Un magnet doit au contraire démarrer pour recevoir ses métadonnées : il est trié dès qu'elles arrivent.
@@ -186,6 +192,8 @@ private:
     QSet<QString> m_reportedErrors;       // requêtes de fond déjà signalées en erreur
     QHash<int, qint64> m_ignorePending;   // id -> échéance (ms) ; magnet : on attend les métadonnées
     QSet<int> m_ignoreBusy;               // requêtes en vol
+    QHash<int, QString> m_ignoreThrottled;   // id -> hash des torrents bridés par nous (le hash survit à une relance du démon)
+    QSet<QString> m_ignoreStuck;             // hash dont le retrait de la limite a échoué : on réessaie à la prochaine session
     QTimer m_ignoreTimer;
     int m_detailsId = -1;
     int m_detailsTab = 0;

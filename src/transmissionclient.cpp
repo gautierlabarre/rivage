@@ -196,7 +196,9 @@ void TransmissionClient::refresh()
         m_downloadDir = dir; m_altEnabled = altOn; m_altDown = altDown; m_altUp = altUp;
         m_queueEnabled = qOn; m_queueSize = qSize;
         m_startAdded = a.value("start-added-torrents").toBool(true);
+        const bool firstContact = !m_sessionKnown;
         m_sessionKnown = true;
+        if (firstContact) releaseStaleThrottles();
         if (changed) emit sessionChanged();
     }, backgroundError("session-get"));
 
@@ -563,8 +565,58 @@ void TransmissionClient::trackNewTorrent(const QJsonObject &added)
     if (id < 0 || !m_ignoreEnabled || IgnoreRules(m_ignorePatterns).isEmpty()) return;
     // Magnet : la liste des fichiers n'existe qu'une fois les métadonnées reçues. On laisse 30 min.
     m_ignorePending.insert(id, QDateTime::currentMSecsSinceEpoch() + 30 * 60 * 1000);
-    applyIgnoreRules(id);
     if (!m_ignoreTimer.isActive()) m_ignoreTimer.start();
+
+    // Le torrent tourne déjà : on le bride tout de suite, et on ne cherche les fichiers qu'une fois la limite posée
+    // (sinon le retrait de la limite pourrait partir avant sa pose).
+    const QString hash = added.value("hashString").toString();
+    call("torrent-set", {{"ids", QJsonArray{id}}, {"downloadLimited", true}, {"downloadLimit", 1}},
+         [this, id, hash](const QJsonObject &) {
+        m_ignoreThrottled.insert(id, hash);
+        saveThrottled();
+        // Déjà trié (ou abandonné) pendant que la limite se posait : on la retire aussitôt
+        if (!m_ignorePending.contains(id)) releaseThrottle(id);
+        else applyIgnoreRules(id);
+    }, [this, id](const QString &) { applyIgnoreRules(id); });   // pas de limite : on trie comme avant
+}
+
+// Les hash à retirer de la limite si Rivage s'arrête avant d'avoir pu le faire
+void TransmissionClient::saveThrottled()
+{
+    QSet<QString> all = m_ignoreStuck;
+    for (const QString &h : std::as_const(m_ignoreThrottled)) all.insert(h);
+    all.remove(QString());
+    QSettings().setValue("ignore/throttled", QStringList(all.begin(), all.end()));
+}
+
+void TransmissionClient::releaseThrottle(int id)
+{
+    if (!m_ignoreThrottled.contains(id)) return;
+    const QString hash = m_ignoreThrottled.take(id);
+    saveThrottled();
+    call("torrent-set", {{"ids", QJsonArray{id}}, {"downloadLimited", false}}, {},
+         [this, hash](const QString &reason) {
+        // Sans ça le torrent resterait à 1 Ko/s sans que personne ne le sache : on le dit, et on réessaiera à la prochaine session
+        m_ignoreStuck.insert(hash);
+        saveThrottled();
+        emit notify(tr("Limite de débit à retirer sur un torrent : %1").arg(reason));
+    });
+}
+
+// Torrents encore bridés d'une session précédente (Rivage fermé en pleine attente de métadonnées), repérés par hash.
+// Ceux de la session en cours restent gérés par leur id.
+void TransmissionClient::releaseStaleThrottles()
+{
+    QSet<QString> stale;
+    for (const QString &h : QSettings().value("ignore/throttled").toStringList()) stale.insert(h);
+    for (const QString &h : std::as_const(m_ignoreThrottled)) stale.remove(h);
+    stale.remove(QString());
+    m_ignoreStuck = stale;
+    for (const QString &h : std::as_const(stale)) {
+        call("torrent-set", {{"ids", QJsonArray{h}}, {"downloadLimited", false}},
+             [this, h](const QJsonObject &) { m_ignoreStuck.remove(h); saveThrottled(); },
+             [](const QString &) {});   // échec : reste dans la liste, nouvelle tentative à la prochaine session
+    }
 }
 
 void TransmissionClient::pollIgnoreRules()
@@ -572,7 +624,7 @@ void TransmissionClient::pollIgnoreRules()
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const auto pending = m_ignorePending;   // copie : applyIgnoreRules modifie la table
     for (auto it = pending.cbegin(); it != pending.cend(); ++it) {
-        if (it.value() < now) m_ignorePending.remove(it.key());
+        if (it.value() < now) { m_ignorePending.remove(it.key()); releaseThrottle(it.key()); }
         else applyIgnoreRules(it.key());
     }
     if (m_ignorePending.isEmpty()) m_ignoreTimer.stop();
@@ -594,20 +646,33 @@ void TransmissionClient::applyIgnoreRules(int id)
     call("torrent-get", {{"ids", QJsonArray{id}}, {"fields", QJsonArray{"files"}}}, [this, id](const QJsonObject &a) {
         m_ignoreBusy.remove(id);
         const QJsonArray torrents = a.value("torrents").toArray();
-        if (torrents.isEmpty()) { m_ignorePending.remove(id); return; }   // retiré entre-temps
+        if (torrents.isEmpty()) {                                         // retiré entre-temps
+            m_ignorePending.remove(id);
+            m_ignoreThrottled.remove(id);
+            saveThrottled();
+            return;
+        }
         const QJsonArray files = torrents.at(0).toObject().value("files").toArray();
         if (files.isEmpty()) return;                                      // métadonnées pas encore là
         m_ignorePending.remove(id);
 
         const QList<int> unwanted = IgnoreRules(m_ignorePatterns).unwanted(filePaths(files));
-        if (unwanted.isEmpty()) return;
+        if (unwanted.isEmpty()) { releaseThrottle(id); return; }
 
         QJsonArray indices;
         for (int i : unwanted) indices.append(i);
         const int n = unwanted.size();
-        call("torrent-set", {{"ids", QJsonArray{id}}, {"files-unwanted", indices}}, [this, n](const QJsonObject &) {
+        // Décochage et retrait de la limite dans la même requête : le torrent n'est jamais libre avant d'être trié
+        QJsonObject args{{"ids", QJsonArray{id}}, {"files-unwanted", indices}};
+        if (m_ignoreThrottled.contains(id)) args.insert("downloadLimited", false);
+        call("torrent-set", args, [this, id, n](const QJsonObject &) {
+            m_ignoreThrottled.remove(id);
+            saveThrottled();
             emit notify(tr("%1 fichier(s) ignoré(s) à l'ajout").arg(n));
             refresh();
+        }, [this, id](const QString &reason) {
+            emit notify(tr("Fichiers à ignorer non décochés : %1").arg(reason));
+            releaseThrottle(id);   // au moins ne pas laisser le torrent bridé
         });
     }, [this, id](const QString &) { m_ignoreBusy.remove(id); });   // échec : le prochain tour réessaie
 }
