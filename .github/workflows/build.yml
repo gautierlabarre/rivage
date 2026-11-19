@@ -59,8 +59,9 @@ jobs:
         run: |
           DESTDIR="$PWD/AppDir" cmake --install build
 
-          # The installed launcher has an absolute Exec path; inside an AppImage it must be relative
-          sed 's|^Exec=.*|Exec=rivage %U|' build/rivage.desktop > rivage.desktop
+          # The installed launcher has an absolute Exec path; inside an AppImage it must be relative.
+          # Fix it in the AppDir itself: that is the copy linuxdeploy ends up reading.
+          sed -i 's|^Exec=.*|Exec=rivage %U|' AppDir/usr/share/applications/rivage.desktop
 
           base=https://github.com/linuxdeploy
           curl -fsSL -o linuxdeploy        $base/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
@@ -70,7 +71,7 @@ jobs:
           export PATH="$PWD:$PATH"
           ./linuxdeploy \
             --appdir AppDir \
-            --desktop-file rivage.desktop \
+            --desktop-file AppDir/usr/share/applications/rivage.desktop \
             --icon-file icons/rivage.png \
             --plugin qt \
             --output appimage
