@@ -1,0 +1,113 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: "6.8.*"
+
+jobs:
+  appimage:
+    # Oldest runner available: the AppImage then works on any distro with a glibc at least as recent
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ file \
+            libgl1-mesa-dev libegl1 libxkbcommon-x11-0 libdbus-1-3 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          cache: true
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_INSTALL_PREFIX=/usr
+          -DRIVAGE_BUILD_TESTS=ON
+          -DRIVAGE_INSTALL_PLASMOID=OFF
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Build AppImage
+        env:
+          QMAKE: ${{ env.QT_ROOT_DIR }}/bin/qmake
+          QML_SOURCES_PATHS: ${{ github.workspace }}/qml
+          LINUXDEPLOY_OUTPUT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
+          NO_STRIP: "1"
+          APPIMAGE_EXTRACT_AND_RUN: "1"  # no FUSE on the runner (also applies to the qt plugin)
+        run: |
+          DESTDIR="$PWD/AppDir" cmake --install build
+
+          # The installed launcher has an absolute Exec path; inside an AppImage it must be relative.
+          # Fix it in the AppDir itself: that is the copy linuxdeploy ends up reading.
+          sed -i 's|^Exec=.*|Exec=rivage %U|' AppDir/usr/share/applications/rivage.desktop
+
+          base=https://github.com/linuxdeploy
+          curl -fsSL -o linuxdeploy        $base/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          curl -fsSL -o linuxdeploy-plugin-qt $base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy linuxdeploy-plugin-qt
+
+          export PATH="$PWD:$PATH"
+          ./linuxdeploy \
+            --appdir AppDir \
+            --desktop-file AppDir/usr/share/applications/rivage.desktop \
+            --icon-file icons/rivage.png \
+            --plugin qt \
+            --output appimage
+
+          mkdir -p dist
+          mv Rivage-*.AppImage dist/Rivage-${LINUXDEPLOY_OUTPUT_VERSION}-x86_64.AppImage
+          cd dist && sha256sum *.AppImage > SHA256SUMS
+
+      - name: Smoke test the AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          chmod +x dist/*.AppImage
+          # No daemon to talk to: the window must still come up and stay alive until the timeout kills it (124)
+          code=0
+          QT_QPA_PLATFORM=offscreen timeout 8 dist/*.AppImage || code=$?
+          test "$code" = 124
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rivage-AppImage
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: appimage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Rivage-AppImage
+          path: dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

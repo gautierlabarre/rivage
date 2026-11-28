@@ -2,6 +2,14 @@
 
 Petit client de bureau pour `transmission-daemon`, en C++/Qt 6 + QML.
 
+## Télécharger
+
+Chaque version publiée (tag `v*`) fournit un **AppImage** dans l'onglet *Releases* de GitHub : il suffit de le rendre
+exécutable (`chmod +x Rivage-*.AppImage`) puis de le lancer, sans rien installer d'autre (Qt est inclus).
+La CI (`.github/workflows/build.yml`) compile, lance les tests et produit aussi l'AppImage à chaque push (onglet *Actions* → artefact).
+
+Pour publier une version : `git tag v0.1.0 && git push origin v0.1.0`.
+
 ## Compiler
 
 Dépendances (Arch / Fedora / Debian, les noms varient un peu) :
