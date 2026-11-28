@@ -38,6 +38,8 @@ qt_add_executable(rivage
     src/kdecolors.h src/kdecolors.cpp
     src/singleinstance.h src/singleinstance.cpp
 )
+# Logo embarqué : icône de la fenêtre (utile même hors installation)
+qt_add_resources(rivage rivage_icons PREFIX /icons FILES icons/rivage.png)
 
 set(QML_SOURCES
     qml/Main.qml
@@ -71,7 +73,7 @@ configure_file(rivage.desktop.in ${CMAKE_CURRENT_BINARY_DIR}/rivage.desktop @ONL
 
 install(TARGETS rivage RUNTIME DESTINATION bin)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/rivage.desktop DESTINATION share/applications)
-install(FILES icons/rivage.svg DESTINATION share/icons/hicolor/scalable/apps)
+install(DIRECTORY icons/hicolor DESTINATION share/icons)
 if(RIVAGE_INSTALL_PLASMOID)
     # Avec le préfixe ~/.local : même endroit que « kpackagetool6 --install » (relancer plasmashell ensuite)
     install(DIRECTORY plasmoid/org.rivage.monitor DESTINATION share/plasma/plasmoids)

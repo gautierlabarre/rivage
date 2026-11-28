@@ -1,5 +1,6 @@
 #include <QDir>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QUrl>
 #include <QWindow>
 #include <QQmlApplicationEngine>
@@ -41,6 +42,7 @@ int main(int argc, char *argv[])
     app.setApplicationName("rivage");
     app.setApplicationDisplayName("Rivage");
     app.setDesktopFileName("rivage");
+    app.setWindowIcon(QIcon(QStringLiteral(":/icons/rivage.png")));
 
     // Une seule fenêtre : si Rivage tourne déjà, il reçoit nos arguments et on s'arrête là
     const QStringList items = itemsFromArguments(app.arguments().mid(1));
