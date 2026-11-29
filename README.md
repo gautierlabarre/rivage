@@ -1,43 +1,46 @@
 # Rivage
 
-Petit client de bureau pour `transmission-daemon`, en C++/Qt 6 + QML.
+**English** · [Français](README.fr.md)
 
-## Télécharger
+A small desktop client for `transmission-daemon`, written in C++/Qt 6 + QML, with a KDE Plasma widget.
 
-Chaque version publiée (tag `v*`) fournit un **AppImage** dans l'onglet *Releases* de GitHub : il suffit de le rendre
-exécutable (`chmod +x Rivage-*.AppImage`) puis de le lancer, sans rien installer d'autre (Qt est inclus).
-La CI (`.github/workflows/build.yml`) compile, lance les tests et produit aussi l'AppImage à chaque push (onglet *Actions* → artefact).
+## Download
 
-Pour publier une version : `git tag v0.1.0 && git push origin v0.1.0`.
+Every release (tag `v*`) ships an **AppImage** in the GitHub *Releases* tab: make it executable
+(`chmod +x Rivage-*.AppImage`) and run it, nothing else to install (Qt is bundled).
+The CI (`.github/workflows/build.yml`) builds, runs the tests and also produces the AppImage on every push
+(*Actions* tab → artifact).
 
-## Compiler
+To publish a release: `git tag v0.1.0 && git push origin v0.1.0`.
 
-Dépendances (Arch / Fedora / Debian, les noms varient un peu) :
-- Qt 6 : `qt6-base`, `qt6-declarative`, et les outils de traduction (`lrelease`) : `qt6-tools`
-  (paquets `-dev` / `-devel` sur Debian/Fedora)
-- `cmake`, un compilateur C++17, `gettext` (traductions du widget Plasma ; facultatif)
+## Building
 
-Sur Debian/Ubuntu/KDE neon :
+Dependencies (Arch / Fedora / Debian, names vary a little):
+- Qt 6: `qt6-base`, `qt6-declarative`, and the translation tools (`lrelease`): `qt6-tools`
+  (`-dev` / `-devel` packages on Debian/Fedora)
+- `cmake`, a C++17 compiler, `gettext` (Plasma widget translations; optional)
+
+On Debian/Ubuntu/KDE neon:
 
     sudo apt install cmake g++ gettext qt6-base-dev qt6-declarative-dev qt6-tools-dev qt6-l10n-tools \
       qml6-module-qtquick-controls qml6-module-qtquick-layouts \
       qml6-module-qtquick-dialogs qml6-module-qtquick-window qml6-module-qtcore
 
-Sur Arch : `sudo pacman -S cmake gettext qt6-base qt6-declarative qt6-tools`
-Sur Fedora : `sudo dnf install cmake gcc-c++ gettext qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qttools-devel`
+On Arch: `sudo pacman -S cmake gettext qt6-base qt6-declarative qt6-tools`
+On Fedora: `sudo dnf install cmake gcc-c++ gettext qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qttools-devel`
 
-Puis :
+Then:
 
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build -j
     ./build/rivage
 
-Pour l'installer (menu KDE, ouverture des .torrent et des liens magnet, et le widget Plasma, voir plus bas) :
+To install it (application menu, opening .torrent files and magnet links, and the Plasma widget, see below):
 
     sudo cmake --install build
 
-Sans droits root : `cmake -S . -B build -DCMAKE_INSTALL_PREFIX=~/.local` puis `cmake --install build`
-(`-DRIVAGE_INSTALL_PLASMOID=OFF` pour ne pas installer le widget).
+Without root: `cmake -S . -B build -DCMAKE_INSTALL_PREFIX=~/.local` then `cmake --install build`
+(`-DRIVAGE_INSTALL_PLASMOID=OFF` to skip the widget).
 
 ## Tests
 
@@ -45,87 +48,87 @@ Sans droits root : `cmake -S . -B build -DCMAKE_INSTALL_PREFIX=~/.local` puis `c
     cmake --build build -j
     ctest --test-dir build --output-on-failure
 
-Formats d'affichage, règles d'ignore, modèles, et le client RPC complet face à un faux démon local
-(poignée de main de session, annulation d'un retrait, ajout en pause puis tri, panneau de détails…).
-Les tests n'ouvrent pas de fenêtre et n'utilisent ni le vrai démon ni tes réglages.
+Display formats, ignore rules, models, language selection, and the full RPC client against a fake local daemon
+(session handshake, undoing a removal, paused add then file filtering, details panel…).
+The tests open no window and touch neither a real daemon nor your settings.
 
-## Connexion
+## Connection
 
-Le bouton ⚙ règle l'hôte, le port (9091 par défaut) et les identifiants RPC.
-Transmission ne parle qu'en HTTP : avec un démon distant, le mot de passe circule en clair. Si le démon est derrière un
-reverse proxy TLS (nginx, Caddy…), cocher « Connexion chiffrée (HTTPS) » ; le certificat doit être reconnu par le système.
-Si Transmission tourne dans un conteneur ou sur une autre machine, vérifie dans
-son `settings.json` que `rpc-whitelist` autorise ton IP (ou `rpc-whitelist-enabled: false`
-avec un mot de passe), et que le port 9091 est publié.
+The ⚙ button sets the host, port (9091 by default) and RPC credentials.
+Transmission only speaks HTTP: with a remote daemon, the password travels in clear text. If the daemon sits behind a
+TLS reverse proxy (nginx, Caddy…), tick "Encrypted connection (HTTPS)"; the certificate must be trusted by the system.
+If Transmission runs in a container or on another machine, check in its `settings.json` that `rpc-whitelist` allows
+your IP (or `rpc-whitelist-enabled: false` with a password), and that port 9091 is published.
 
-## Changer le style
+## Changing the look
 
-Tout est dans `qml/Theme.qml` : couleurs, polices, arrondis, espacements.
-Modifie, recompile (`cmake --build build`), relance.
+Everything is in `qml/Theme.qml`: colours, fonts, corner radii, spacing.
+Edit, rebuild (`cmake --build build`), restart.
 
-Pour itérer sur le QML sans recompiler : `-DRIVAGE_DEV_QML_DIR=ON`, puis lancer avec `RIVAGE_QML_DIR` pointant sur un
-dossier qui contient un sous-dossier `Rivage/` avec les `.qml`. Option réservée au développement, désactivée par défaut
-(un paquet ne doit pas l'activer).
+To iterate on the QML without rebuilding: configure with `-DRIVAGE_DEV_QML_DIR=ON`, then run with `RIVAGE_QML_DIR`
+pointing to a directory containing a `Rivage/` subdirectory with the `.qml` files. Development only, off by default
+(a package must not enable it).
 
-## Ce que fait le prototype
+## Features
 
-- Liste des torrents rafraîchie toutes les 2 s, avec progression, vitesses, ETA, ratio
-- Filtres (en cours, partage, pause, erreurs) et recherche par nom (Ctrl+F)
-- Pause / reprise par torrent ou pour tout
-- Ajout par lien magnet, fichier .torrent (Ctrl+N), glisser-déposer, ou en argument
-- Une seule fenêtre : relancer Rivage (lanceur, lien magnet, .torrent) ajoute ce qu'on lui donne à l'instance
-  ouverte et la ramène au premier plan
-- Retrait de la liste (✕), ou retrait + fichiers mis à la **corbeille** (clic droit) : sans confirmation, avec « Annuler »
-  pendant 8 s ou Ctrl+Z (le torrent est ré-ajouté, fichiers remis en place). La corbeille n'est proposée que si le démon
-  tourne sur ce PC (`localhost`, adresse de bouclage ou nom de la machine) : un démon distant peut avoir un dossier de
-  téléchargement au même chemin qu'un dossier local sans rapport
-- File d'attente : la liste suit l'ordre de la file de Transmission ; glisser la poignée ⋮⋮ (au survol) pour réordonner
-- Fichiers décochés automatiquement à l'ajout d'un torrent (Réglages → « À l'ajout d'un torrent » ; par défaut `*.nfo`) :
-  un fichier .torrent est ajouté en pause, trié, puis démarré (rien ne se télécharge avant le tri) ; un lien magnet
-  doit démarrer pour recevoir ses métadonnées, il est trié dès qu'elles arrivent
-- Panneau de détails (clic droit → Détails…) : fichiers (avec case « télécharger »), pairs, trackers, infos ;
-  rafraîchi toutes les 5 s, et seulement l'onglet affiché
-- Vitesses globales et espace disque libre dans l'en-tête
-- Français ou anglais : la langue du système par défaut (anglais si elle n'est ni l'une ni l'autre), modifiable dans
-  Réglages → Langue, appliquée sans redémarrer
+- Torrent list refreshed every 2 s, with progress, speeds, ETA, ratio
+- Filters (downloading, seeding, paused, errors) and search by name (Ctrl+F)
+- Pause / resume per torrent or all at once
+- Add by magnet link, .torrent file (Ctrl+N), drag and drop, or as a command-line argument
+- Single window: launching Rivage again (launcher, magnet link, .torrent) hands what it was given to the running
+  instance and brings it to the front
+- Remove from the list (✕), or remove + move files to the **trash** (right click): no confirmation, but "Undo" for 8 s
+  or Ctrl+Z (the torrent is re-added, files are put back). The trash is only offered when the daemon runs on this
+  computer (`localhost`, a loopback address or this machine's name): a remote daemon may have a download directory at
+  the same path as an unrelated local one
+- Queue: the list follows Transmission's queue order; drag the ⋮⋮ handle (on hover) to reorder
+- Files automatically unchecked when a torrent is added (Settings → "When adding a torrent"; `*.nfo` by default):
+  a .torrent file is added paused, filtered, then started (nothing downloads before filtering); a magnet link has to
+  start to receive its metadata, and is filtered as soon as they arrive
+- Details panel (right click → Details…): files (with a "download" checkbox), peers, trackers, info;
+  refreshed every 5 s, only for the visible tab
+- Global speeds and free disk space in the header
+- English or French: the system language by default (English if it is neither), can be changed in
+  Settings → Language, applied without restarting
 
-## Traductions
+## Translations
 
-Application : les textes sources sont en français (`qsTr`/`tr`), traduits dans `i18n/rivage_en.ts` ;
-`i18n/rivage_fr.ts` ne contient que les formes du pluriel (`%n`). Après avoir ajouté ou modifié des textes :
+Application: source strings are in French (`qsTr`/`tr`), translated in `i18n/rivage_en.ts`;
+`i18n/rivage_fr.ts` only holds the plural forms (`%n`). After adding or changing strings:
 
-    cmake --build build --target update_translations   # Qt >= 6.7 (sinon : rivage_lupdate)
+    cmake --build build --target update_translations   # Qt >= 6.7 (otherwise: rivage_lupdate)
 
-puis compléter les entrées marquées `unfinished` (Qt Linguist, ou à la main). Les `.qm` sont compilés et embarqués
-dans l'exécutable à la compilation.
+then fill in the entries marked `unfinished` (Qt Linguist, or by hand). The `.qm` files are compiled and embedded in
+the executable at build time.
 
-Widget Plasma : textes sources en anglais (`i18n()`, convention KDE), traduction française dans `plasmoid/po/fr.po`,
-compilée par CMake et installée dans `share/locale/fr/LC_MESSAGES/plasma_applet_org.rivage.monitor.mo`.
+Plasma widget: source strings in English (`i18n()`, the KDE convention), French translation in `plasmoid/po/fr.po`,
+compiled by CMake and installed as `share/locale/fr/LC_MESSAGES/plasma_applet_org.rivage.monitor.mo`.
 
-## Pistes pour la suite
+## Ideas for later
 
-- Mot de passe dans KWallet (aujourd'hui en clair dans `~/.config/rivage/rivage.conf`)
-- Icône dans la zone de notification et notifications KDE de fin de téléchargement
-- Choix du dossier à l'ajout
-- Icônes Breeze à la place des glyphes (`icon.name` dans `IconButton.qml`)
+- Password in KWallet (currently stored in clear text in `~/.config/rivage/rivage.conf`)
+- System tray icon and KDE notifications when a download finishes
+- Choosing the folder when adding
+- Breeze icons instead of glyphs (`icon.name` in `IconButton.qml`)
 
-## Widget Plasma (plasmoid)
+## Plasma widget (plasmoid)
 
-`plasmoid/org.rivage.monitor` : débit de réception, courbe, et un seul bouton
-contextuel (pause si des torrents sont actifs, reprise si tout est en pause).
-Le clic sur le fond ouvre l'application. Les réglages (hôte, port, identifiants)
-se font dans la configuration du widget.
+`plasmoid/org.rivage.monitor`: download speed, graph, and a single contextual button
+(pause if torrents are active, resume if everything is paused).
+Clicking the background opens the application. Settings (host, port, HTTPS, credentials)
+are in the widget configuration.
 
-`cmake --install` le copie dans `<prefix>/share/plasma/plasmoids/` ; puis relancer plasmashell
-(`systemctl --user restart plasma-plasmashell`). À la main : `kpackagetool6 --type Plasma/Applet --install
-plasmoid/org.rivage.monitor` (`--upgrade` pour une mise à jour).
+`cmake --install` copies it to `<prefix>/share/plasma/plasmoids/`; then restart plasmashell
+(`systemctl --user restart plasma-plasmashell`). By hand: `kpackagetool6 --type Plasma/Applet --install
+plasmoid/org.rivage.monitor` (`--upgrade` to update; translations are then not installed).
 
-Le widget doit rester un paquet autonome : `Sparkline.qml` y existe donc en deux copies identiques
-(`qml/` et `plasmoid/…/contents/ui/`), dont un test vérifie qu'elles ne divergent pas.
+The widget must stay a self-contained package: `Sparkline.qml` therefore exists in two identical copies
+(`qml/` and `plasmoid/…/contents/ui/`), and a test checks they do not diverge.
 
-Le script d'ouverture cherche `rivage` dans le `PATH`, puis dans `~/.local/bin`, `/usr/local/bin` et `/usr/bin`.
-Dépendances d'exécution : `qdbus6`, `systemd-run`.
+The launcher script looks for `rivage` in `PATH`, then in `~/.local/bin`, `/usr/local/bin` and `/usr/bin`.
+Runtime dependencies: `qdbus6`, `systemd-run`.
 
-## Licence
+## License
 
-GPL-3.0-or-later, voir [LICENSE](LICENSE).
+GPL-3.0-or-later, see [LICENSE](LICENSE). Each source file carries an SPDX header
+(`SPDX-License-Identifier: GPL-3.0-or-later`).
