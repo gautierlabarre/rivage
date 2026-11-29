@@ -62,11 +62,14 @@ int main(int argc, char *argv[])
     TransmissionClient client;
 
     QQmlApplicationEngine engine;
-    // Mode développement (voir ~/bin/rivage-dev) : RIVAGE_QML_DIR contient un dossier « Rivage/ »
+#ifdef RIVAGE_DEV_QML_DIR
+    // Développement uniquement (option CMake RIVAGE_DEV_QML_DIR) : RIVAGE_QML_DIR contient un dossier « Rivage/ »
     // avec les .qml du disque ; il passe avant le module embarqué, donc pas besoin de recompiler.
+    // Jamais dans un binaire distribué : cette variable permettrait de remplacer toute l'interface.
     const QString devQmlDir = qEnvironmentVariable("RIVAGE_QML_DIR");
     if (!devQmlDir.isEmpty())
         engine.addImportPath(devQmlDir);
+#endif
     engine.rootContext()->setContextProperty("transmission", &client);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,

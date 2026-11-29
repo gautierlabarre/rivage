@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(RIVAGE_BUILD_TESTS "Compiler les tests (puis : ctest --test-dir build)" OFF)
 option(RIVAGE_INSTALL_PLASMOID "Installer aussi le widget Plasma (share/plasma/plasmoids)" ON)
+option(RIVAGE_DEV_QML_DIR "Développement : lire les .qml depuis $RIVAGE_QML_DIR (ne pas activer pour un paquet)" OFF)
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2)
 qt_standard_project_setup()
@@ -64,6 +65,10 @@ qt_add_qml_module(rivage
     VERSION 1.0
     QML_FILES ${QML_SOURCES}
 )
+
+if(RIVAGE_DEV_QML_DIR)
+    target_compile_definitions(rivage PRIVATE RIVAGE_DEV_QML_DIR)
+endif()
 
 target_link_libraries(rivage PRIVATE
     rivage_core Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2)
