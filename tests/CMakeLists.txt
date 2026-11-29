@@ -10,6 +10,7 @@ endfunction()
 
 rivage_test(tst_format)
 rivage_test(tst_ignorerules)
+rivage_test(tst_language)
 rivage_test(tst_models)
 rivage_test(tst_client fakedaemon.h)
 

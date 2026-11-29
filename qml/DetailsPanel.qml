@@ -199,7 +199,7 @@ Item {
                                 Text {
                                     width: parent.width
                                     horizontalAlignment: Text.AlignRight
-                                    text: transmission.formatBytes(fr.size)
+                                    text: transmission.format.bytes(fr.size)
                                     color: Theme.textMuted
                                     font { family: Theme.monoFamily; pixelSize: Theme.fontSmall }
                                 }
@@ -272,14 +272,14 @@ Item {
                             Text {
                                 Layout.preferredWidth: 86
                                 horizontalAlignment: Text.AlignRight
-                                text: "↓ " + transmission.formatSpeed(pr.rateDown)
+                                text: "↓ " + transmission.format.speed(pr.rateDown)
                                 color: pr.rateDown > 0 ? Theme.accentLegible : Theme.textFaint
                                 font { family: Theme.monoFamily; pixelSize: Theme.fontSmall }
                             }
                             Text {
                                 Layout.preferredWidth: 86
                                 horizontalAlignment: Text.AlignRight
-                                text: "↑ " + transmission.formatSpeed(pr.rateUp)
+                                text: "↑ " + transmission.format.speed(pr.rateUp)
                                 color: pr.rateUp > 0 ? Theme.seed : Theme.textFaint
                                 font { family: Theme.monoFamily; pixelSize: Theme.fontSmall }
                             }
@@ -331,7 +331,7 @@ Item {
                         function nextText() {
                             const left = next - root.now
                             return next > 0 && left > 0 && announceState !== 3
-                                   ? qsTr("prochaine annonce dans %1").arg(transmission.formatEta(Math.round(left))) : ""
+                                   ? qsTr("prochaine annonce dans %1").arg(transmission.format.eta(Math.round(left))) : ""
                         }
 
                         ColumnLayout {
@@ -422,12 +422,12 @@ Item {
                         spacing: 9
 
                         KV { label: qsTr("Dossier");    value: root.d.downloadDir || "" }
-                        KV { label: qsTr("Taille");     value: root.d.totalSize > 0 ? transmission.formatBytes(root.d.totalSize) : "" }
-                        KV { label: qsTr("Reçu");       value: root.d.downloadedEver !== undefined ? transmission.formatBytes(root.d.downloadedEver) : "" }
-                        KV { label: qsTr("Envoyé");     value: root.d.uploadedEver !== undefined ? transmission.formatBytes(root.d.uploadedEver) : "" }
+                        KV { label: qsTr("Taille");     value: root.d.totalSize > 0 ? transmission.format.bytes(root.d.totalSize) : "" }
+                        KV { label: qsTr("Reçu");       value: root.d.downloadedEver !== undefined ? transmission.format.bytes(root.d.downloadedEver) : "" }
+                        KV { label: qsTr("Envoyé");     value: root.d.uploadedEver !== undefined ? transmission.format.bytes(root.d.uploadedEver) : "" }
                         KV { label: qsTr("Ratio");      value: root.d.uploadRatio === undefined ? "" : root.d.uploadRatio < 0 ? "—" : root.d.uploadRatio.toLocaleString(Qt.locale(), "f", 2) }
-                        KV { label: qsTr("Corrompu");   value: root.d.corruptEver > 0 ? transmission.formatBytes(root.d.corruptEver) : "" }
-                        KV { label: qsTr("Pièces");     value: root.d.pieceCount > 0 ? root.d.pieceCount + " × " + transmission.formatBytesBinary(root.d.pieceSize) : "" }
+                        KV { label: qsTr("Corrompu");   value: root.d.corruptEver > 0 ? transmission.format.bytes(root.d.corruptEver) : "" }
+                        KV { label: qsTr("Pièces");     value: root.d.pieceCount > 0 ? root.d.pieceCount + " × " + transmission.format.bytesBinary(root.d.pieceSize) : "" }
                         KV { label: qsTr("Ajouté");     value: root.d.addedDate > 0 ? infoFlick.date(root.d.addedDate) : "" }
                         KV { label: qsTr("Créé");       value: root.d.dateCreated > 0 ? infoFlick.date(root.d.dateCreated) + (root.d.creator ? " · " + root.d.creator : "") : (root.d.creator || "") }
                         KV { label: qsTr("Privé");      value: root.d.isPrivate === undefined ? "" : root.d.isPrivate ? qsTr("Oui") : qsTr("Non") }

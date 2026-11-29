@@ -37,13 +37,13 @@ PlasmoidItem {
     readonly property bool inPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
                                     || Plasmoid.formFactor === PlasmaCore.Types.Vertical
 
-    // 1000 comme Transmission et l'application Rivage (ko/Mo/Go)
+    // 1000 comme Transmission et l'application Rivage (kB/MB/GB, ko/Mo/Go en français)
     function fmt(bps) {
-        if (!(bps > 0)) return { value: "0", unit: "ko/s" }
-        const units = ["o", "ko", "Mo", "Go", "To"]
+        const units = [i18nc("unit", "B"), i18nc("unit", "kB"), i18nc("unit", "MB"), i18nc("unit", "GB"), i18nc("unit", "TB")]
+        if (!(bps > 0)) return { value: "0", unit: units[1] + "/s" }
         let u = 0, v = bps
         while (v >= 1000 && u < units.length - 1) { v /= 1000; ++u }
-        return { value: u === 0 ? Math.round(v).toString() : v.toFixed(1).replace(".", ","), unit: units[u] + "/s" }
+        return { value: v.toLocaleString(Qt.locale(), "f", u === 0 ? 0 : 1), unit: units[u] + "/s" }
     }
     readonly property var down: fmt(downSpeed)
     readonly property var up: fmt(upSpeed)
@@ -82,9 +82,10 @@ PlasmoidItem {
                 if (res && callback) callback(res.arguments || {})
             } else {
                 connected = false
-                errorText = xhr.status === 401 ? "Identifiants refusés"
-                          : xhr.status === 0   ? "Démon injoignable (" + host + ":" + port + ")"
-                          : "Erreur HTTP " + xhr.status
+                // Nombres passés en texte : i18n les formaterait (« 9 091 »)
+                errorText = xhr.status === 401 ? i18n("Credentials rejected")
+                          : xhr.status === 0   ? i18n("Daemon unreachable (%1:%2)", host, String(port))
+                          : i18n("HTTP error %1", String(xhr.status))
                 downSpeed = 0
                 upSpeed = 0
                 pushHistory(0)
@@ -146,18 +147,18 @@ PlasmoidItem {
 
     Plasmoid.contextualActions: [
         PlasmaCore.Action {
-            text: "Ouvrir Rivage"
+            text: i18n("Open Rivage")
             icon.name: "folder-download"
             onTriggered: root.openRivage()
         },
         PlasmaCore.Action {
-            text: "Tout reprendre"
+            text: i18n("Resume all")
             icon.name: "media-playback-start"
             visible: root.connected && root.totalCount > 0 && !root.canPause
             onTriggered: root.resumeAll()
         },
         PlasmaCore.Action {
-            text: "Tout mettre en pause"
+            text: i18n("Pause all")
             icon.name: "media-playback-pause"
             visible: root.connected && root.canPause
             onTriggered: root.pauseAll()
@@ -216,7 +217,8 @@ PlasmoidItem {
                 ColumnLayout {
                     spacing: 0
                     PlasmaComponents3.Label {
-                        text: "RÉCEPTION"
+                        text: i18n("Download")
+                        font.capitalization: Font.AllUppercase
                         font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                         font.letterSpacing: 1.2
                         opacity: 0.6
@@ -248,7 +250,7 @@ PlasmoidItem {
                     icon.name: root.canPause ? "media-playback-pause" : "media-playback-start"
                     display: QQC2.AbstractButton.IconOnly
                     onClicked: root.canPause ? root.pauseAll() : root.resumeAll()
-                    PlasmaComponents3.ToolTip { text: root.canPause ? "Tout mettre en pause" : "Tout reprendre" }
+                    PlasmaComponents3.ToolTip { text: root.canPause ? i18n("Pause all") : i18n("Resume all") }
                 }
             }
 
@@ -265,7 +267,7 @@ PlasmoidItem {
                     color: root.upSpeed > 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
                 }
                 PlasmaComponents3.Label {
-                    text: root.activeCount + " actif" + (root.activeCount > 1 ? "s" : "") + " · " + root.pausedCount + " en pause"
+                    text: i18np("%1 active", "%1 active", root.activeCount) + " · " + i18n("%1 paused", root.pausedCount)
                     opacity: 0.6
                     elide: Text.ElideRight
                     Layout.fillWidth: true
@@ -276,7 +278,7 @@ PlasmoidItem {
                 Layout.leftMargin: Kirigami.Units.smallSpacing
                 Layout.rightMargin: Kirigami.Units.smallSpacing
                 visible: !root.connected
-                text: root.errorText.length > 0 ? root.errorText : "Connexion…"
+                text: root.errorText.length > 0 ? root.errorText : i18n("Connecting…")
                 color: Kirigami.Theme.negativeTextColor
                 wrapMode: Text.WordWrap
             }

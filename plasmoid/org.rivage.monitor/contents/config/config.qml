@@ -3,7 +3,7 @@ import org.kde.plasma.configuration
 
 ConfigModel {
     ConfigCategory {
-        name: "Connexion"
+        name: i18n("Connection")
         icon: "network-connect"
         source: "configGeneral.qml"
     }

@@ -14,33 +14,34 @@ KCM.SimpleKCM {
     Kirigami.FormLayout {
         QQC2.TextField {
             id: hostField
-            Kirigami.FormData.label: "Hôte :"
+            Kirigami.FormData.label: i18n("Host:")
             placeholderText: "localhost"
         }
         QQC2.SpinBox {
             id: portField
-            Kirigami.FormData.label: "Port :"
+            Kirigami.FormData.label: i18n("Port:")
             from: 1
             to: 65535
             editable: true
         }
         QQC2.CheckBox {
             id: httpsCheck
-            text: "HTTPS (reverse proxy)"
+            Kirigami.FormData.label: i18n("Encryption:")
+            text: i18n("Use HTTPS (reverse proxy)")
         }
         QQC2.TextField {
             id: userField
-            Kirigami.FormData.label: "Utilisateur :"
-            placeholderText: "(aucun)"
+            Kirigami.FormData.label: i18n("Username:")
+            placeholderText: i18n("(none)")
         }
         QQC2.TextField {
             id: passField
-            Kirigami.FormData.label: "Mot de passe :"
+            Kirigami.FormData.label: i18n("Password:")
             echoMode: TextInput.Password
         }
         QQC2.SpinBox {
             id: pollField
-            Kirigami.FormData.label: "Rafraîchir toutes les (s) :"
+            Kirigami.FormData.label: i18n("Refresh every (s):")
             from: 1
             to: 60
             editable: true

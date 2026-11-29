@@ -13,17 +13,18 @@ Pour publier une version : `git tag v0.1.0 && git push origin v0.1.0`.
 ## Compiler
 
 Dépendances (Arch / Fedora / Debian, les noms varient un peu) :
-- Qt 6 : `qt6-base`, `qt6-declarative` (paquets `-dev` / `-devel` sur Debian/Fedora)
-- `cmake`, un compilateur C++17
+- Qt 6 : `qt6-base`, `qt6-declarative`, et les outils de traduction (`lrelease`) : `qt6-tools`
+  (paquets `-dev` / `-devel` sur Debian/Fedora)
+- `cmake`, un compilateur C++17, `gettext` (traductions du widget Plasma ; facultatif)
 
 Sur Debian/Ubuntu/KDE neon :
 
-    sudo apt install cmake g++ qt6-base-dev qt6-declarative-dev \
+    sudo apt install cmake g++ gettext qt6-base-dev qt6-declarative-dev qt6-tools-dev qt6-l10n-tools \
       qml6-module-qtquick-controls qml6-module-qtquick-layouts \
       qml6-module-qtquick-dialogs qml6-module-qtquick-window qml6-module-qtcore
 
-Sur Arch : `sudo pacman -S cmake qt6-base qt6-declarative`
-Sur Fedora : `sudo dnf install cmake gcc-c++ qt6-qtbase-devel qt6-qtdeclarative-devel`
+Sur Arch : `sudo pacman -S cmake gettext qt6-base qt6-declarative qt6-tools`
+Sur Fedora : `sudo dnf install cmake gcc-c++ gettext qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qttools-devel`
 
 Puis :
 
@@ -51,6 +52,8 @@ Les tests n'ouvrent pas de fenêtre et n'utilisent ni le vrai démon ni tes rég
 ## Connexion
 
 Le bouton ⚙ règle l'hôte, le port (9091 par défaut) et les identifiants RPC.
+Transmission ne parle qu'en HTTP : avec un démon distant, le mot de passe circule en clair. Si le démon est derrière un
+reverse proxy TLS (nginx, Caddy…), cocher « Connexion chiffrée (HTTPS) » ; le certificat doit être reconnu par le système.
 Si Transmission tourne dans un conteneur ou sur une autre machine, vérifie dans
 son `settings.json` que `rpc-whitelist` autorise ton IP (ou `rpc-whitelist-enabled: false`
 avec un mot de passe), et que le port 9091 est publié.
@@ -73,8 +76,9 @@ dossier qui contient un sous-dossier `Rivage/` avec les `.qml`. Option réservé
 - Une seule fenêtre : relancer Rivage (lanceur, lien magnet, .torrent) ajoute ce qu'on lui donne à l'instance
   ouverte et la ramène au premier plan
 - Retrait de la liste (✕), ou retrait + fichiers mis à la **corbeille** (clic droit) : sans confirmation, avec « Annuler »
-  pendant 8 s ou Ctrl+Z (le torrent est ré-ajouté, fichiers remis en place ; la corbeille ne fonctionne que si le
-  dossier de téléchargement est accessible depuis ce PC)
+  pendant 8 s ou Ctrl+Z (le torrent est ré-ajouté, fichiers remis en place). La corbeille n'est proposée que si le démon
+  tourne sur ce PC (`localhost`, adresse de bouclage ou nom de la machine) : un démon distant peut avoir un dossier de
+  téléchargement au même chemin qu'un dossier local sans rapport
 - File d'attente : la liste suit l'ordre de la file de Transmission ; glisser la poignée ⋮⋮ (au survol) pour réordonner
 - Fichiers décochés automatiquement à l'ajout d'un torrent (Réglages → « À l'ajout d'un torrent » ; par défaut `*.nfo`) :
   un fichier .torrent est ajouté en pause, trié, puis démarré (rien ne se télécharge avant le tri) ; un lien magnet
@@ -82,6 +86,21 @@ dossier qui contient un sous-dossier `Rivage/` avec les `.qml`. Option réservé
 - Panneau de détails (clic droit → Détails…) : fichiers (avec case « télécharger »), pairs, trackers, infos ;
   rafraîchi toutes les 5 s, et seulement l'onglet affiché
 - Vitesses globales et espace disque libre dans l'en-tête
+- Français ou anglais : la langue du système par défaut (anglais si elle n'est ni l'une ni l'autre), modifiable dans
+  Réglages → Langue, appliquée sans redémarrer
+
+## Traductions
+
+Application : les textes sources sont en français (`qsTr`/`tr`), traduits dans `i18n/rivage_en.ts` ;
+`i18n/rivage_fr.ts` ne contient que les formes du pluriel (`%n`). Après avoir ajouté ou modifié des textes :
+
+    cmake --build build --target update_translations   # Qt >= 6.7 (sinon : rivage_lupdate)
+
+puis compléter les entrées marquées `unfinished` (Qt Linguist, ou à la main). Les `.qm` sont compilés et embarqués
+dans l'exécutable à la compilation.
+
+Widget Plasma : textes sources en anglais (`i18n()`, convention KDE), traduction française dans `plasmoid/po/fr.po`,
+compilée par CMake et installée dans `share/locale/fr/LC_MESSAGES/plasma_applet_org.rivage.monitor.mo`.
 
 ## Pistes pour la suite
 

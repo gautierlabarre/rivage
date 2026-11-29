@@ -67,8 +67,8 @@ ApplicationWindow {
 
     // Vitesse découpée en valeur + unité pour l'affichage en grand
     function speedParts(bps) {
-        const s = transmission.formatSpeed(bps)
-        if (bps <= 0) return { value: "0", unit: "ko/s" }
+        const s = transmission.format.speed(bps)
+        if (bps <= 0) return { value: "0", unit: qsTr("ko/s") }
         const i = s.indexOf(" ")
         return { value: s.substring(0, i), unit: s.substring(i + 1) }
     }
@@ -166,7 +166,7 @@ ApplicationWindow {
                 elide: Text.ElideRight
                 font { family: Theme.monoFamily; pixelSize: Theme.fontSmall + 1 }
             }
-            Info { text: "↑ " + transmission.formatSpeed(transmission.uploadSpeed); color: transmission.uploadSpeed > 0 ? Theme.seed : Theme.textFaint }
+            Info { text: "↑ " + transmission.format.speed(transmission.uploadSpeed); color: transmission.uploadSpeed > 0 ? Theme.seed : Theme.textFaint }
             Info { text: qsTr("%n torrent(s)", "", transmission.model.count) }
             Info { visible: transmission.freeSpace.length > 0; text: qsTr("%1 libres").arg(transmission.freeSpace); Layout.fillWidth: true }
             Item { Layout.fillWidth: true; visible: transmission.freeSpace.length === 0 }
