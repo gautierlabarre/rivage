@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Gautier LABARRE
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "jsonmodel.h"
 
 JsonModel::JsonModel(const QStringList &fields, const QString &keyField, QObject *parent)
