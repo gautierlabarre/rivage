@@ -210,7 +210,10 @@ Rectangle {
         }
         ActionItem {
             danger: true
-            text: qsTr("Retirer et mettre les fichiers à la corbeille")
+            // Démon distant : son dossier n'est pas forcément celui qui porte le même chemin ici
+            enabled: transmission.daemonIsLocal
+            text: transmission.daemonIsLocal ? qsTr("Retirer et mettre les fichiers à la corbeille")
+                                             : qsTr("Corbeille : démon local uniquement")
             onTriggered: transmission.removeAndTrash(row.torrentId, row.downloadDir, row.name)
         }
     }
