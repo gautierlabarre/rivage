@@ -9,6 +9,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QHostAddress>
+#include <QHostInfo>
 #ifdef HAVE_QTDBUS
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -101,6 +103,19 @@ void TransmissionClient::saveSettings()
         m_sessionKnown = false;
     }
     refresh();
+}
+
+bool TransmissionClient::isLocalHost(const QString &host)
+{
+    QString h = host.trimmed().toLower();
+    if (h.startsWith(QLatin1Char('[')) && h.endsWith(QLatin1Char(']')))   // [::1]
+        h = h.mid(1, h.size() - 2);
+    if (h.isEmpty() || h == QLatin1String("localhost") || h.endsWith(QLatin1String(".localhost")))
+        return true;
+    const QHostAddress address(h);
+    if (!address.isNull())
+        return address.isLoopback();
+    return h == QHostInfo::localHostName().toLower();
 }
 
 QUrl TransmissionClient::rpcUrl() const
@@ -358,6 +373,10 @@ void TransmissionClient::remove(int id)
 void TransmissionClient::removeAndTrash(int id, const QString &downloadDir, const QString &name)
 {
     // Aucune confirmation côté UI : on ne fait rien tant qu'on n'est pas sûr de la cible.
+    if (!daemonIsLocal()) {
+        emit notify(tr("Corbeille réservée à un démon local : rien n'a été retiré ni supprimé"));
+        return;
+    }
     const QDir dir(downloadDir);
     const QString cleanName = QDir::cleanPath(name);
     if (downloadDir.isEmpty() || !dir.exists() || cleanName.isEmpty() || cleanName == QLatin1String(".")

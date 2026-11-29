@@ -25,6 +25,8 @@ class TransmissionClient : public QObject
     Q_PROPERTY(int port READ port WRITE setPort NOTIFY configChanged)
     // HTTPS : Transmission ne le gère pas lui-même, mais il est souvent placé derrière un reverse proxy TLS
     Q_PROPERTY(bool https READ https WRITE setHttps NOTIFY configChanged)
+    // Le démon tourne sur ce PC : seulement alors ses dossiers sont les nôtres (corbeille autorisée)
+    Q_PROPERTY(bool daemonIsLocal READ daemonIsLocal NOTIFY configChanged)
     Q_PROPERTY(QString username READ username WRITE setUsername NOTIFY configChanged)
     Q_PROPERTY(QString password READ password WRITE setPassword NOTIFY configChanged)
     Q_PROPERTY(bool connected READ connected NOTIFY connectedChanged)
@@ -63,6 +65,9 @@ public:
     void setPort(int p);
     bool https() const { return m_https; }
     void setHttps(bool on);
+    bool daemonIsLocal() const { return isLocalHost(m_host); }
+    // localhost, adresse de bouclage (127.0.0.0/8, ::1) ou nom de cette machine
+    static bool isLocalHost(const QString &host);
     QString username() const { return m_user; }
     void setUsername(const QString &u);
     QString password() const { return m_pass; }
@@ -97,7 +102,8 @@ public:
     Q_INVOKABLE void stopAll();
     // Retire le torrent de la liste (fichiers conservés) et propose « Annuler » : le torrent est ré-ajouté
     Q_INVOKABLE void remove(int id);
-    // Retire le torrent puis déplace ses fichiers à la corbeille (uniquement si le dossier est local)
+    // Retire le torrent puis déplace ses fichiers à la corbeille. Refusé si le démon n'est pas sur ce PC : un dossier
+    // distant peut porter le même chemin qu'un dossier local sans rapport (NAS et PC avec /data/torrents…)
     Q_INVOKABLE void removeAndTrash(int id, const QString &downloadDir, const QString &name);
     Q_INVOKABLE void undoTrash();      // annule le dernier retrait : fichiers remis en place (corbeille) et torrent ré-ajouté
     Q_INVOKABLE void discardUndo();    // l'annulation n'est plus proposée

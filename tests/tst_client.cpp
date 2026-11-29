@@ -199,6 +199,27 @@ private slots:
     }
 
     // ─── Ajout d'un .torrent ───
+    void trashIsRefusedForARemoteDaemon()
+    {
+        startClient();
+        const QString file = writeFile("keep.bin", "data").toLocalFile();
+        c->setHost("nas.example");   // pas enregistré : seul compte l'hôte visé
+        QVERIFY(!c->daemonIsLocal());
+        c->removeAndTrash(5, m_files.path(), "keep.bin");
+        QVERIFY(notifiedWith("démon local"));
+        QVERIFY(QFileInfo::exists(file));
+        QTest::qWait(50);
+        QCOMPARE(d->find("torrent-remove"), -1);
+    }
+
+    void localHostDetection()
+    {
+        for (const char *h : {"localhost", "LocalHost", "127.0.0.1", "127.1.2.3", "::1", "[::1]", "foo.localhost", ""})
+            QVERIFY2(TransmissionClient::isLocalHost(QString::fromLatin1(h)), h);
+        for (const char *h : {"192.168.1.10", "10.0.0.2", "nas.example", "::ffff:192.168.1.1", "localhost.example.com"})
+            QVERIFY2(!TransmissionClient::isLocalHost(QString::fromLatin1(h)), h);
+    }
+
     void rejectsInvalidTorrentFiles()
     {
         startClient();
