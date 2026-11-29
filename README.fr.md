@@ -47,7 +47,7 @@ Sans droits root : `cmake -S . -B build -DCMAKE_INSTALL_PREFIX=~/.local` puis `c
     cmake --build build -j
     ctest --test-dir build --output-on-failure
 
-Formats d'affichage, règles d'ignore, modèles, et le client RPC complet face à un faux démon local
+Formats d'affichage, règles d'ignore, modèles, choix de la langue, et le client RPC complet face à un faux démon local
 (poignée de main de session, annulation d'un retrait, ajout en pause puis tri, panneau de détails…).
 Les tests n'ouvrent pas de fenêtre et n'utilisent ni le vrai démon ni tes réglages.
 
@@ -120,7 +120,7 @@ se font dans la configuration du widget.
 
 `cmake --install` le copie dans `<prefix>/share/plasma/plasmoids/` ; puis relancer plasmashell
 (`systemctl --user restart plasma-plasmashell`). À la main : `kpackagetool6 --type Plasma/Applet --install
-plasmoid/org.rivage.monitor` (`--upgrade` pour une mise à jour).
+plasmoid/org.rivage.monitor` (`--upgrade` pour une mise à jour ; les traductions ne sont alors pas installées).
 
 Le widget doit rester un paquet autonome : `Sparkline.qml` y existe donc en deux copies identiques
 (`qml/` et `plasmoid/…/contents/ui/`), dont un test vérifie qu'elles ne divergent pas.
@@ -130,4 +130,5 @@ Dépendances d'exécution : `qdbus6`, `systemd-run`.
 
 ## Licence
 
-GPL-3.0-or-later, voir [LICENSE](LICENSE).
+GPL-3.0-or-later, voir [LICENSE](LICENSE). Chaque fichier source porte un en-tête SPDX
+(`SPDX-License-Identifier: GPL-3.0-or-later`).
