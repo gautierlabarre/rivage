@@ -6,6 +6,7 @@ import org.kde.kcmutils as KCM
 KCM.SimpleKCM {
     property alias cfg_host: hostField.text
     property alias cfg_port: portField.value
+    property alias cfg_https: httpsCheck.checked
     property alias cfg_username: userField.text
     property alias cfg_password: passField.text
     property alias cfg_pollSeconds: pollField.value
@@ -22,6 +23,10 @@ KCM.SimpleKCM {
             from: 1
             to: 65535
             editable: true
+        }
+        QQC2.CheckBox {
+            id: httpsCheck
+            text: "HTTPS (reverse proxy)"
         }
         QQC2.TextField {
             id: userField
