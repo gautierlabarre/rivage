@@ -304,13 +304,13 @@ Rectangle {
             }
             Text {
                 visible: row.error === 0 && row.rateDown > 0
-                text: "↓ " + transmission.formatSpeed(row.rateDown)
+                text: "↓ " + transmission.format.speed(row.rateDown)
                 color: Theme.accentLegible
                 font { family: Theme.monoFamily; pixelSize: Theme.fontSmall }
             }
             Text {
                 visible: row.error === 0 && row.rateUp > 0
-                text: "↑ " + transmission.formatSpeed(row.rateUp)
+                text: "↑ " + transmission.format.speed(row.rateUp)
                 color: Theme.seed
                 font { family: Theme.monoFamily; pixelSize: Theme.fontSmall }
             }
@@ -341,12 +341,12 @@ Rectangle {
 
     // Temps restant en téléchargement, ratio en partage, rien sinon
     function timeText() {
-        if (row.category === "downloading" && row.eta >= 0) return transmission.formatEta(row.eta)
+        if (row.category === "downloading" && row.eta >= 0) return transmission.format.eta(row.eta)
         if (row.category === "seeding") return qsTr("ratio %1").arg(row.ratio < 0 ? "—" : row.ratio.toFixed(2))
         return ""
     }
     function sizeText() {
-        return row.size <= 0 ? qsTr("Métadonnées…") : transmission.formatBytes(row.size)
+        return row.size <= 0 ? qsTr("Métadonnées…") : transmission.format.bytes(row.size)
     }
 
     function statusText() {

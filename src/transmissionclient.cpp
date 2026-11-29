@@ -25,6 +25,7 @@
 
 TransmissionClient::TransmissionClient(QObject *parent)
     : QObject(parent)
+    , m_format(new Formatter(this))
     , m_model(new TorrentModel(this))
     , m_fileModel(new JsonModel({"fileIndex", "path", "size", "done", "wanted", "priority"}, "fileIndex", this))
     , m_peerModel(new JsonModel({"peerId", "address", "client", "peerFlags", "progress", "rateDown", "rateUp"}, "peerId", this))
@@ -182,6 +183,13 @@ void TransmissionClient::call(const QString &method, const QJsonObject &args, Ca
         if (cb)
             cb(res.value("arguments").toObject());
     });
+}
+
+void TransmissionClient::retranslate()
+{
+    emit formatChanged();    // tailles, débits, durées
+    emit detailsChanged();   // dates du panneau de détails (format de la langue)
+    refresh();               // espace libre (déjà formaté) et messages d'erreur dans la nouvelle langue
 }
 
 void TransmissionClient::refresh()
@@ -692,7 +700,7 @@ void TransmissionClient::applyIgnoreRules(int id)
         call("torrent-set", args, [this, id, n](const QJsonObject &) {
             m_ignoreThrottled.remove(id);
             saveThrottled();
-            emit notify(tr("%1 fichier(s) ignoré(s) à l'ajout").arg(n));
+            emit notify(tr("%n fichier(s) ignoré(s) à l'ajout", "", n));
             refresh();
         }, [this, id](const QString &reason) {
             emit notify(tr("Fichiers à ignorer non décochés : %1").arg(reason));
@@ -713,7 +721,7 @@ void TransmissionClient::filterThenStart(int id, const QString &name, bool exter
     const auto announce = [this, name, external](int ignored) {
         QString msg = tr("Torrent ajouté : %1").arg(name);
         if (ignored > 0)
-            msg += tr(" (%1 fichier(s) ignoré(s))").arg(ignored);
+            msg += tr(" (%n fichier(s) ignoré(s))", "", ignored);
         emit notify(msg);
         if (external) desktopNotify(msg);
     };
@@ -889,26 +897,29 @@ void TransmissionClient::setError(const QString &e)
     if (e != m_lastError) { m_lastError = e; emit lastErrorChanged(); }
 }
 
-static QString scaleBytes(qint64 b, double base, const char *const units[5])
+static QString scaleBytes(qint64 b, double base, const QString (&units)[5])
 {
     double v = b;
     int i = 0;
     while (v >= base && i < 4) { v /= base; ++i; }
-    return QStringLiteral("%1 %2").arg(QLocale().toString(v, 'f', i == 0 ? 0 : 1), QString::fromUtf8(units[i]));
+    return QStringLiteral("%1 %2").arg(QLocale().toString(v, 'f', i == 0 ? 0 : 1), units[i]);
 }
 
 // Comme Transmission : 1 ko = 1000 octets (le démon l'annonce dans session-get : size-bytes et speed-bytes = 1000),
 // ce qui donne les mêmes chiffres que les autres clients et que les limites de vitesse qu'on lui envoie en ko/s.
 QString TransmissionClient::formatBytes(qint64 b)
 {
-    static const char *const units[5] = {"o", "ko", "Mo", "Go", "To"};
+    // Pas de cache : la langue peut changer en cours de route
+    const QString units[5] = {tr("o", "unité"), tr("ko", "unité"), tr("Mo", "unité"), tr("Go", "unité"),
+                              tr("To", "unité")};
     return scaleBytes(b, 1000.0, units);
 }
 
 // Tailles de pièces : des puissances de deux, que Transmission affiche en Kio/Mio (memory-bytes = 1024)
 QString TransmissionClient::formatBytesBinary(qint64 b)
 {
-    static const char *const units[5] = {"o", "Kio", "Mio", "Gio", "Tio"};
+    const QString units[5] = {tr("o", "unité"), tr("Kio", "unité"), tr("Mio", "unité"), tr("Gio", "unité"),
+                              tr("Tio", "unité")};
     return scaleBytes(b, 1024.0, units);
 }
 
@@ -917,11 +928,16 @@ QString TransmissionClient::formatSpeed(qint64 bps)
     return bps <= 0 ? QStringLiteral("—") : formatBytes(bps) + QStringLiteral("/s");
 }
 
+QString Formatter::bytes(qint64 b) const { return TransmissionClient::formatBytes(b); }
+QString Formatter::bytesBinary(qint64 b) const { return TransmissionClient::formatBytesBinary(b); }
+QString Formatter::speed(qint64 bps) const { return TransmissionClient::formatSpeed(bps); }
+QString Formatter::eta(qint64 s) const { return TransmissionClient::formatEta(s); }
+
 QString TransmissionClient::formatEta(qint64 s)
 {
     if (s < 0) return QString();
-    if (s < 60) return QStringLiteral("%1 s").arg(s);
-    if (s < 3600) return QStringLiteral("%1 min").arg(s / 60);
-    if (s < 86400) return QStringLiteral("%1 h %2").arg(s / 3600).arg((s % 3600) / 60, 2, 10, QChar('0'));
-    return QStringLiteral("%1 j").arg(s / 86400);
+    if (s < 60) return tr("%1 s").arg(s);
+    if (s < 3600) return tr("%1 min").arg(s / 60);
+    if (s < 86400) return tr("%1 h %2").arg(s / 3600).arg((s % 3600) / 60, 2, 10, QChar('0'));
+    return tr("%1 j").arg(s / 86400);
 }

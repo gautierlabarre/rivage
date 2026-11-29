@@ -23,6 +23,7 @@ Popup {
         passField.text = transmission.password
         ignoreCheck.checked = transmission.ignoreEnabled
         ignoreField.text = transmission.ignorePatterns
+        languagePick.value = appLanguage.language
         loadSession()
     }
 
@@ -147,7 +148,7 @@ Popup {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
-                    Field { id: dirField; placeholderText: "/chemin/vers/le/dossier"; font.family: Theme.monoFamily }
+                    Field { id: dirField; placeholderText: qsTr("/chemin/vers/le/dossier"); font.family: Theme.monoFamily }
                     Button {
                         text: qsTr("Parcourir…")
                         onClicked: {
@@ -211,6 +212,24 @@ Popup {
                 Hint { text: qsTr("Appliqué aux torrents ajoutés depuis Rivage (fichier .torrent, magnet, glisser-déposer), dès que la liste des fichiers est connue. Un torrent dont tous les fichiers correspondraient est laissé tel quel. Tu peux recocher un fichier dans Détails → Fichiers.") }
             }
 
+            Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: Theme.border }
+
+            // ─── Langue de l'interface (réglage de Rivage) ───
+            SectionTitle { text: qsTr("Langue") }
+            SegmentedControl {
+                id: languagePick
+                property string value: ""   // "" = langue du système
+                Layout.fillWidth: true
+                // Les noms de langue restent dans leur propre langue, quelle que soit celle de l'interface
+                model: [
+                    { key: "",   label: qsTr("Langue du système") },
+                    { key: "fr", label: "Français" },
+                    { key: "en", label: "English" }
+                ]
+                current: value
+                onSelected: (key) => value = key
+            }
+
             RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: 8
@@ -246,6 +265,7 @@ Popup {
                         transmission.username = userField.text
                         transmission.password = passField.text
                         transmission.saveSettings()
+                        appLanguage.language = languagePick.value
                         root.close()
                     }
                     contentItem: Text { text: parent.text; color: Theme.accentText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter }

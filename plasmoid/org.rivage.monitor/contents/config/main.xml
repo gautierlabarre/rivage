@@ -5,11 +5,11 @@
   <kcfgfile name=""/>
   <group name="General">
     <entry name="host" type="String">
-      <label>Hôte du démon Transmission</label>
+      <label>Transmission daemon host</label>
       <default>localhost</default>
     </entry>
     <entry name="port" type="Int">
-      <label>Port RPC</label>
+      <label>RPC port</label>
       <default>9091</default>
     </entry>
     <entry name="https" type="Bool">
@@ -17,15 +17,15 @@
       <default>false</default>
     </entry>
     <entry name="username" type="String">
-      <label>Utilisateur</label>
+      <label>Username</label>
       <default></default>
     </entry>
     <entry name="password" type="String">
-      <label>Mot de passe</label>
+      <label>Password</label>
       <default></default>
     </entry>
     <entry name="pollSeconds" type="Int">
-      <label>Intervalle de rafraîchissement (s)</label>
+      <label>Refresh interval (s)</label>
       <default>2</default>
     </entry>
   </group>

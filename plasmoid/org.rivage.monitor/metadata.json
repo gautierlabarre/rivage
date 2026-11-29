@@ -5,7 +5,8 @@
             { "Name": "Rivage" }
         ],
         "Category": "Online Services",
-        "Description": "Débit de réception, courbe et pause/reprise pour Transmission",
+        "Description": "Download speed, graph and pause/resume for Transmission",
+        "Description[fr]": "Débit de réception, courbe et pause/reprise pour Transmission",
         "EnabledByDefault": true,
         "Icon": "folder-download",
         "Id": "org.rivage.monitor",

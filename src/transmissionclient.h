@@ -14,6 +14,20 @@
 class TorrentModel;
 class JsonModel;
 
+// Formats d'affichage pour QML (tailles, débits, durées), traduits. On y accède par `transmission.format` : la liaison
+// dépend alors de cette propriété et se recalcule quand la langue change (un appel direct à une fonction C++ ne
+// créerait aucune dépendance et garderait l'ancienne langue).
+class Formatter : public QObject
+{
+    Q_OBJECT
+public:
+    using QObject::QObject;
+    Q_INVOKABLE QString bytes(qint64 n) const;
+    Q_INVOKABLE QString bytesBinary(qint64 n) const;
+    Q_INVOKABLE QString speed(qint64 bytesPerSec) const;
+    Q_INVOKABLE QString eta(qint64 seconds) const;
+};
+
 // Client pour l'API RPC de transmission-daemon.
 // Gère le jeton X-Transmission-Session-Id (réponse 409), l'authentification
 // basique et un rafraîchissement périodique de la liste des torrents.
@@ -21,6 +35,7 @@ class TransmissionClient : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(TorrentModel *model READ model CONSTANT)
+    Q_PROPERTY(Formatter *format READ format NOTIFY formatChanged)
     Q_PROPERTY(QString host READ host WRITE setHost NOTIFY configChanged)
     Q_PROPERTY(int port READ port WRITE setPort NOTIFY configChanged)
     // HTTPS : Transmission ne le gère pas lui-même, mais il est souvent placé derrière un reverse proxy TLS
@@ -58,6 +73,7 @@ public:
     explicit TransmissionClient(QObject *parent = nullptr);
 
     TorrentModel *model() const { return m_model; }
+    Formatter *format() const { return m_format; }
 
     QString host() const { return m_host; }
     void setHost(const QString &h);
@@ -95,6 +111,8 @@ public:
     QAbstractItemModel *peerModel() const;
     QAbstractItemModel *trackerModel() const;
 
+    // Après un changement de langue : les textes formatés ici (tailles, débits, durées) sont recalculés
+    void retranslate();
     void refresh();   // relit la liste et les réglages du démon (appelé par le timer et après chaque action)
     Q_INVOKABLE void start(int id);
     Q_INVOKABLE void stop(int id);
@@ -128,12 +146,14 @@ public:
     Q_INVOKABLE void setAltSpeed(bool on);
     Q_INVOKABLE void openFolder(const QString &downloadDir, const QString &name);
 
-    Q_INVOKABLE static QString formatBytes(qint64 bytes);        // ko, Mo, Go… (1 ko = 1000 o, comme Transmission)
-    Q_INVOKABLE static QString formatBytesBinary(qint64 bytes);  // Kio, Mio… (1 Kio = 1024 o) : tailles de pièces
-    Q_INVOKABLE static QString formatSpeed(qint64 bytesPerSec);
-    Q_INVOKABLE static QString formatEta(qint64 seconds);
+    // Côté QML : transmission.format (voir Formatter)
+    static QString formatBytes(qint64 bytes);        // ko, Mo, Go… (1 ko = 1000 o, comme Transmission)
+    static QString formatBytesBinary(qint64 bytes);  // Kio, Mio… (1 Kio = 1024 o) : tailles de pièces
+    static QString formatSpeed(qint64 bytesPerSec);
+    static QString formatEta(qint64 seconds);
 
 signals:
+    void formatChanged();
     void configChanged();
     void connectedChanged();
     void lastErrorChanged();
@@ -192,6 +212,7 @@ private:
     QUrl rpcUrl() const;
 
     QNetworkAccessManager m_nam;
+    Formatter *m_format;
     TorrentModel *m_model;
     JsonModel *m_fileModel;
     JsonModel *m_peerModel;
