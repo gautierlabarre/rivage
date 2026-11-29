@@ -60,6 +60,10 @@ avec un mot de passe), et que le port 9091 est publié.
 Tout est dans `qml/Theme.qml` : couleurs, polices, arrondis, espacements.
 Modifie, recompile (`cmake --build build`), relance.
 
+Pour itérer sur le QML sans recompiler : `-DRIVAGE_DEV_QML_DIR=ON`, puis lancer avec `RIVAGE_QML_DIR` pointant sur un
+dossier qui contient un sous-dossier `Rivage/` avec les `.qml`. Option réservée au développement, désactivée par défaut
+(un paquet ne doit pas l'activer).
+
 ## Ce que fait le prototype
 
 - Liste des torrents rafraîchie toutes les 2 s, avec progression, vitesses, ETA, ratio
