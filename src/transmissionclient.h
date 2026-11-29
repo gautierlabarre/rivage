@@ -23,6 +23,8 @@ class TransmissionClient : public QObject
     Q_PROPERTY(TorrentModel *model READ model CONSTANT)
     Q_PROPERTY(QString host READ host WRITE setHost NOTIFY configChanged)
     Q_PROPERTY(int port READ port WRITE setPort NOTIFY configChanged)
+    // HTTPS : Transmission ne le gère pas lui-même, mais il est souvent placé derrière un reverse proxy TLS
+    Q_PROPERTY(bool https READ https WRITE setHttps NOTIFY configChanged)
     Q_PROPERTY(QString username READ username WRITE setUsername NOTIFY configChanged)
     Q_PROPERTY(QString password READ password WRITE setPassword NOTIFY configChanged)
     Q_PROPERTY(bool connected READ connected NOTIFY connectedChanged)
@@ -59,6 +61,8 @@ public:
     void setHost(const QString &h);
     int port() const { return m_port; }
     void setPort(int p);
+    bool https() const { return m_https; }
+    void setHttps(bool on);
     QString username() const { return m_user; }
     void setUsername(const QString &u);
     QString password() const { return m_pass; }
@@ -205,6 +209,7 @@ private:
     QByteArray m_sessionId;
     QString m_host = QStringLiteral("localhost");
     int m_port = 9091;
+    bool m_https = false;
     QString m_user;
     QString m_pass;
     bool m_connected = false;
@@ -222,4 +227,5 @@ private:
     bool m_sessionKnown = false;    // réglages du démon déjà lus au moins une fois
     QString m_appliedHost;          // démon auquel la liste affichée correspond
     int m_appliedPort = 0;
+    bool m_appliedHttps = false;
 };

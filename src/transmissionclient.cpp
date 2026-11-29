@@ -32,11 +32,13 @@ TransmissionClient::TransmissionClient(QObject *parent)
     QSettings s;
     m_host = s.value("rpc/host", m_host).toString();
     m_port = s.value("rpc/port", m_port).toInt();
+    m_https = s.value("rpc/https", m_https).toBool();
     m_user = s.value("rpc/username").toString();
     // Prototype : mot de passe dans le fichier de config. À déplacer vers KWallet.
     m_pass = s.value("rpc/password").toString();
     m_appliedHost = m_host;
     m_appliedPort = m_port;
+    m_appliedHttps = m_https;
 
     m_ignoreEnabled = s.value("ignore/enabled", m_ignoreEnabled).toBool();
     m_ignorePatterns = s.value("ignore/patterns", m_ignorePatterns).toString();
@@ -75,6 +77,7 @@ void TransmissionClient::setIgnorePatterns(const QString &p)
 
 void TransmissionClient::setHost(const QString &h) { if (h != m_host) { m_host = h; m_sessionId.clear(); emit configChanged(); } }
 void TransmissionClient::setPort(int p) { if (p != m_port) { m_port = p; m_sessionId.clear(); emit configChanged(); } }
+void TransmissionClient::setHttps(bool on) { if (on != m_https) { m_https = on; m_sessionId.clear(); emit configChanged(); } }
 void TransmissionClient::setUsername(const QString &u) { if (u != m_user) { m_user = u; emit configChanged(); } }
 void TransmissionClient::setPassword(const QString &p) { if (p != m_pass) { m_pass = p; emit configChanged(); } }
 
@@ -83,13 +86,15 @@ void TransmissionClient::saveSettings()
     QSettings s;
     s.setValue("rpc/host", m_host);
     s.setValue("rpc/port", m_port);
+    s.setValue("rpc/https", m_https);
     s.setValue("rpc/username", m_user);
     s.setValue("rpc/password", m_pass);
     // La liste affichée appartient à un démon : on ne la vide que si on en vise un autre (pas pour un simple
     // changement d'identifiants ou un « Enregistrer » sans modification)
-    if (m_host != m_appliedHost || m_port != m_appliedPort) {
+    if (m_host != m_appliedHost || m_port != m_appliedPort || m_https != m_appliedHttps) {
         m_appliedHost = m_host;
         m_appliedPort = m_port;
+        m_appliedHttps = m_https;
         m_model->clear();
         closeDetails();
         discardUndo();
@@ -101,7 +106,7 @@ void TransmissionClient::saveSettings()
 QUrl TransmissionClient::rpcUrl() const
 {
     QUrl url;
-    url.setScheme("http");
+    url.setScheme(m_https ? QStringLiteral("https") : QStringLiteral("http"));
     url.setHost(m_host);
     url.setPort(m_port);
     url.setPath("/transmission/rpc");

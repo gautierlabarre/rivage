@@ -18,6 +18,7 @@ Popup {
     onOpened: {
         hostField.text = transmission.host
         portField.text = transmission.port
+        httpsCheck.checked = transmission.https
         userField.text = transmission.username
         passField.text = transmission.password
         ignoreCheck.checked = transmission.ignoreEnabled
@@ -124,6 +125,8 @@ Popup {
                 Label { text: qsTr("Mot de passe") }
                 Field { id: passField; echoMode: TextInput.Password }
             }
+            Check { id: httpsCheck; text: qsTr("Connexion chiffrée (HTTPS)") }
+            Hint { text: qsTr("Transmission ne parle qu'en HTTP : HTTPS suppose un reverse proxy (nginx, Caddy…) devant le démon, avec un certificat reconnu par ce PC. Sans HTTPS, le mot de passe circule en clair sur le réseau.") }
 
             Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: Theme.border }
 
@@ -227,6 +230,7 @@ Popup {
                         // Les réglages de session appartiennent au démon actuellement connecté :
                         // on ne les envoie pas si l'utilisateur vient de changer d'hôte ou de port.
                         const sameDaemon = newHost === transmission.host && newPort === transmission.port
+                                           && httpsCheck.checked === transmission.https
                         if (transmission.connected && sameDaemon) {
                             transmission.saveSessionSettings(slowCheck.checked,
                                                              parseInt(slowDownField.text) || 50,
@@ -238,6 +242,7 @@ Popup {
                         transmission.ignorePatterns = ignoreField.text.trim()
                         transmission.host = newHost
                         transmission.port = newPort
+                        transmission.https = httpsCheck.checked
                         transmission.username = userField.text
                         transmission.password = passField.text
                         transmission.saveSettings()

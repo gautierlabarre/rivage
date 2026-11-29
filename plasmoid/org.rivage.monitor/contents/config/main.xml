@@ -12,6 +12,10 @@
       <label>Port RPC</label>
       <default>9091</default>
     </entry>
+    <entry name="https" type="Bool">
+      <label>Use HTTPS (reverse proxy in front of the daemon)</label>
+      <default>false</default>
+    </entry>
     <entry name="username" type="String">
       <label>Utilisateur</label>
       <default></default>

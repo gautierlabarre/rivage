@@ -15,6 +15,7 @@ PlasmoidItem {
     // ─── Réglages (voir config/main.xml) ───
     readonly property string host: Plasmoid.configuration.host
     readonly property int port: Plasmoid.configuration.port
+    readonly property bool https: Plasmoid.configuration.https
     readonly property string username: Plasmoid.configuration.username
     readonly property string password: Plasmoid.configuration.password
     readonly property int pollSeconds: Math.max(1, Plasmoid.configuration.pollSeconds)
@@ -50,7 +51,7 @@ PlasmoidItem {
     // ─── RPC Transmission (poignée de main X-Transmission-Session-Id) ───
     function rpc(method, args, callback, isRetry) {
         const xhr = new XMLHttpRequest()
-        xhr.open("POST", "http://" + host + ":" + port + "/transmission/rpc")
+        xhr.open("POST", (https ? "https://" : "http://") + host + ":" + port + "/transmission/rpc")
         xhr.setRequestHeader("Content-Type", "application/json")
         if (sessionId.length > 0)
             xhr.setRequestHeader("X-Transmission-Session-Id", sessionId)
@@ -133,6 +134,7 @@ PlasmoidItem {
     // Nouveau réglage : repartir d'une session propre
     onHostChanged: { sessionId = ""; refresh() }
     onPortChanged: { sessionId = ""; refresh() }
+    onHttpsChanged: { sessionId = ""; refresh() }
     onUsernameChanged: refresh()
     onPasswordChanged: refresh()
 
