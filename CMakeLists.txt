@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Gautier LABARRE
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 cmake_minimum_required(VERSION 3.21)
 project(rivage VERSION 0.1 LANGUAGES CXX)
 
