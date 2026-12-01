@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Gautier LABARRE
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include <QDir>
 #include <QGuiApplication>
 #include <QIcon>
@@ -8,6 +11,7 @@
 #include <QQuickStyle>
 
 #include "kdecolors.h"
+#include "language.h"
 #include "singleinstance.h"
 #include "torrentmodel.h"
 #include "transmissionclient.h"
@@ -50,11 +54,15 @@ int main(int argc, char *argv[])
     if (!single.claim(items))
         return 0;
 
+    // Langue : celle du système par défaut, modifiable dans les réglages (installée avant de charger le QML)
+    Language language;
+
     // Style "Basic" : aucun habillage imposé, tout le look vient de Theme.qml
     QQuickStyle::setStyle("Basic");
 
     qmlRegisterType<TorrentFilter>("Rivage.Backend", 1, 0, "TorrentFilter");
     qmlRegisterUncreatableType<TorrentModel>("Rivage.Backend", 1, 0, "TorrentModel", "fourni par le client");
+    qmlRegisterUncreatableType<Formatter>("Rivage.Backend", 1, 0, "Formatter", "fourni par le client");
 
     KdeColors kdeColors;
     qmlRegisterSingletonInstance("Rivage.Backend", 1, 0, "KdeColors", &kdeColors);
@@ -62,12 +70,21 @@ int main(int argc, char *argv[])
     TransmissionClient client;
 
     QQmlApplicationEngine engine;
-    // Mode développement (voir ~/bin/rivage-dev) : RIVAGE_QML_DIR contient un dossier « Rivage/ »
+#ifdef RIVAGE_DEV_QML_DIR
+    // Développement uniquement (option CMake RIVAGE_DEV_QML_DIR) : RIVAGE_QML_DIR contient un dossier « Rivage/ »
     // avec les .qml du disque ; il passe avant le module embarqué, donc pas besoin de recompiler.
+    // Jamais dans un binaire distribué : cette variable permettrait de remplacer toute l'interface.
     const QString devQmlDir = qEnvironmentVariable("RIVAGE_QML_DIR");
     if (!devQmlDir.isEmpty())
         engine.addImportPath(devQmlDir);
+#endif
     engine.rootContext()->setContextProperty("transmission", &client);
+    engine.rootContext()->setContextProperty("appLanguage", &language);
+    // Changement de langue dans les réglages : textes QML (qsTr), puis formats et messages venant du client
+    QObject::connect(&language, &Language::changed, &engine, [&engine, &client] {
+        engine.retranslate();
+        client.retranslate();
+    });
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
                      &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);

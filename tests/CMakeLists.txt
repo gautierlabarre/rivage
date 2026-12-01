@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Gautier LABARRE
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
 function(rivage_test name)
@@ -10,6 +13,7 @@ endfunction()
 
 rivage_test(tst_format)
 rivage_test(tst_ignorerules)
+rivage_test(tst_language)
 rivage_test(tst_models)
 rivage_test(tst_client fakedaemon.h)
 

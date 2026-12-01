@@ -1,0 +1,98 @@
+# SPDX-FileCopyrightText: 2026 Gautier LABARRE
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# French translation of the Rivage Plasma widget (domain plasma_applet_org.rivage.monitor).
+# Compiled to .mo by CMake (gettext's msgfmt) and installed to share/locale/fr/LC_MESSAGES.
+msgid ""
+msgstr ""
+"Project-Id-Version: rivage\n"
+"PO-Revision-Date: 2026-11-29 00:00+0100\n"
+"Last-Translator: Rivage\n"
+"Language-Team: French\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: contents/config/config.qml
+msgid "Connection"
+msgstr "Connexion"
+
+#: contents/ui/configGeneral.qml
+msgid "Host:"
+msgstr "Hôte :"
+
+msgid "Port:"
+msgstr "Port :"
+
+msgid "Encryption:"
+msgstr "Chiffrement :"
+
+msgid "Use HTTPS (reverse proxy)"
+msgstr "Utiliser HTTPS (reverse proxy)"
+
+msgid "Username:"
+msgstr "Utilisateur :"
+
+msgid "(none)"
+msgstr "(aucun)"
+
+msgid "Password:"
+msgstr "Mot de passe :"
+
+msgid "Refresh every (s):"
+msgstr "Rafraîchir toutes les (s) :"
+
+#: contents/ui/main.qml
+msgctxt "unit"
+msgid "B"
+msgstr "o"
+
+msgctxt "unit"
+msgid "kB"
+msgstr "ko"
+
+msgctxt "unit"
+msgid "MB"
+msgstr "Mo"
+
+msgctxt "unit"
+msgid "GB"
+msgstr "Go"
+
+msgctxt "unit"
+msgid "TB"
+msgstr "To"
+
+msgid "Credentials rejected"
+msgstr "Identifiants refusés"
+
+msgid "Daemon unreachable (%1:%2)"
+msgstr "Démon injoignable (%1:%2)"
+
+msgid "HTTP error %1"
+msgstr "Erreur HTTP %1"
+
+msgid "Open Rivage"
+msgstr "Ouvrir Rivage"
+
+msgid "Resume all"
+msgstr "Tout reprendre"
+
+msgid "Pause all"
+msgstr "Tout mettre en pause"
+
+msgid "Download"
+msgstr "Réception"
+
+msgid "%1 active"
+msgid_plural "%1 active"
+msgstr[0] "%1 actif"
+msgstr[1] "%1 actifs"
+
+msgid "%1 paused"
+msgstr "%1 en pause"
+
+msgid "Connecting…"
+msgstr "Connexion…"
