@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Gautier LABARRE
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "transmissionclient.h"
 #include "torrentmodel.h"
 #include "jsonmodel.h"
@@ -9,6 +12,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QHostAddress>
+#include <QHostInfo>
 #ifdef HAVE_QTDBUS
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -23,6 +28,7 @@
 
 TransmissionClient::TransmissionClient(QObject *parent)
     : QObject(parent)
+    , m_format(new Formatter(this))
     , m_model(new TorrentModel(this))
     , m_fileModel(new JsonModel({"fileIndex", "path", "size", "done", "wanted", "priority"}, "fileIndex", this))
     , m_peerModel(new JsonModel({"peerId", "address", "client", "peerFlags", "progress", "rateDown", "rateUp"}, "peerId", this))
@@ -32,11 +38,13 @@ TransmissionClient::TransmissionClient(QObject *parent)
     QSettings s;
     m_host = s.value("rpc/host", m_host).toString();
     m_port = s.value("rpc/port", m_port).toInt();
+    m_https = s.value("rpc/https", m_https).toBool();
     m_user = s.value("rpc/username").toString();
     // Prototype : mot de passe dans le fichier de config. À déplacer vers KWallet.
     m_pass = s.value("rpc/password").toString();
     m_appliedHost = m_host;
     m_appliedPort = m_port;
+    m_appliedHttps = m_https;
 
     m_ignoreEnabled = s.value("ignore/enabled", m_ignoreEnabled).toBool();
     m_ignorePatterns = s.value("ignore/patterns", m_ignorePatterns).toString();
@@ -75,6 +83,7 @@ void TransmissionClient::setIgnorePatterns(const QString &p)
 
 void TransmissionClient::setHost(const QString &h) { if (h != m_host) { m_host = h; m_sessionId.clear(); emit configChanged(); } }
 void TransmissionClient::setPort(int p) { if (p != m_port) { m_port = p; m_sessionId.clear(); emit configChanged(); } }
+void TransmissionClient::setHttps(bool on) { if (on != m_https) { m_https = on; m_sessionId.clear(); emit configChanged(); } }
 void TransmissionClient::setUsername(const QString &u) { if (u != m_user) { m_user = u; emit configChanged(); } }
 void TransmissionClient::setPassword(const QString &p) { if (p != m_pass) { m_pass = p; emit configChanged(); } }
 
@@ -83,13 +92,15 @@ void TransmissionClient::saveSettings()
     QSettings s;
     s.setValue("rpc/host", m_host);
     s.setValue("rpc/port", m_port);
+    s.setValue("rpc/https", m_https);
     s.setValue("rpc/username", m_user);
     s.setValue("rpc/password", m_pass);
     // La liste affichée appartient à un démon : on ne la vide que si on en vise un autre (pas pour un simple
     // changement d'identifiants ou un « Enregistrer » sans modification)
-    if (m_host != m_appliedHost || m_port != m_appliedPort) {
+    if (m_host != m_appliedHost || m_port != m_appliedPort || m_https != m_appliedHttps) {
         m_appliedHost = m_host;
         m_appliedPort = m_port;
+        m_appliedHttps = m_https;
         m_model->clear();
         closeDetails();
         discardUndo();
@@ -98,10 +109,23 @@ void TransmissionClient::saveSettings()
     refresh();
 }
 
+bool TransmissionClient::isLocalHost(const QString &host)
+{
+    QString h = host.trimmed().toLower();
+    if (h.startsWith(QLatin1Char('[')) && h.endsWith(QLatin1Char(']')))   // [::1]
+        h = h.mid(1, h.size() - 2);
+    if (h.isEmpty() || h == QLatin1String("localhost") || h.endsWith(QLatin1String(".localhost")))
+        return true;
+    const QHostAddress address(h);
+    if (!address.isNull())
+        return address.isLoopback();
+    return h == QHostInfo::localHostName().toLower();
+}
+
 QUrl TransmissionClient::rpcUrl() const
 {
     QUrl url;
-    url.setScheme("http");
+    url.setScheme(m_https ? QStringLiteral("https") : QStringLiteral("http"));
     url.setHost(m_host);
     url.setPort(m_port);
     url.setPath("/transmission/rpc");
@@ -162,6 +186,13 @@ void TransmissionClient::call(const QString &method, const QJsonObject &args, Ca
         if (cb)
             cb(res.value("arguments").toObject());
     });
+}
+
+void TransmissionClient::retranslate()
+{
+    emit formatChanged();    // tailles, débits, durées
+    emit detailsChanged();   // dates du panneau de détails (format de la langue)
+    refresh();               // espace libre (déjà formaté) et messages d'erreur dans la nouvelle langue
 }
 
 void TransmissionClient::refresh()
@@ -353,6 +384,10 @@ void TransmissionClient::remove(int id)
 void TransmissionClient::removeAndTrash(int id, const QString &downloadDir, const QString &name)
 {
     // Aucune confirmation côté UI : on ne fait rien tant qu'on n'est pas sûr de la cible.
+    if (!daemonIsLocal()) {
+        emit notify(tr("Corbeille réservée à un démon local : rien n'a été retiré ni supprimé"));
+        return;
+    }
     const QDir dir(downloadDir);
     const QString cleanName = QDir::cleanPath(name);
     if (downloadDir.isEmpty() || !dir.exists() || cleanName.isEmpty() || cleanName == QLatin1String(".")
@@ -668,7 +703,7 @@ void TransmissionClient::applyIgnoreRules(int id)
         call("torrent-set", args, [this, id, n](const QJsonObject &) {
             m_ignoreThrottled.remove(id);
             saveThrottled();
-            emit notify(tr("%1 fichier(s) ignoré(s) à l'ajout").arg(n));
+            emit notify(tr("%n fichier(s) ignoré(s) à l'ajout", "", n));
             refresh();
         }, [this, id](const QString &reason) {
             emit notify(tr("Fichiers à ignorer non décochés : %1").arg(reason));
@@ -689,7 +724,7 @@ void TransmissionClient::filterThenStart(int id, const QString &name, bool exter
     const auto announce = [this, name, external](int ignored) {
         QString msg = tr("Torrent ajouté : %1").arg(name);
         if (ignored > 0)
-            msg += tr(" (%1 fichier(s) ignoré(s))").arg(ignored);
+            msg += tr(" (%n fichier(s) ignoré(s))", "", ignored);
         emit notify(msg);
         if (external) desktopNotify(msg);
     };
@@ -865,26 +900,29 @@ void TransmissionClient::setError(const QString &e)
     if (e != m_lastError) { m_lastError = e; emit lastErrorChanged(); }
 }
 
-static QString scaleBytes(qint64 b, double base, const char *const units[5])
+static QString scaleBytes(qint64 b, double base, const QString (&units)[5])
 {
     double v = b;
     int i = 0;
     while (v >= base && i < 4) { v /= base; ++i; }
-    return QStringLiteral("%1 %2").arg(QLocale().toString(v, 'f', i == 0 ? 0 : 1), QString::fromUtf8(units[i]));
+    return QStringLiteral("%1 %2").arg(QLocale().toString(v, 'f', i == 0 ? 0 : 1), units[i]);
 }
 
 // Comme Transmission : 1 ko = 1000 octets (le démon l'annonce dans session-get : size-bytes et speed-bytes = 1000),
 // ce qui donne les mêmes chiffres que les autres clients et que les limites de vitesse qu'on lui envoie en ko/s.
 QString TransmissionClient::formatBytes(qint64 b)
 {
-    static const char *const units[5] = {"o", "ko", "Mo", "Go", "To"};
+    // Pas de cache : la langue peut changer en cours de route
+    const QString units[5] = {tr("o", "unité"), tr("ko", "unité"), tr("Mo", "unité"), tr("Go", "unité"),
+                              tr("To", "unité")};
     return scaleBytes(b, 1000.0, units);
 }
 
 // Tailles de pièces : des puissances de deux, que Transmission affiche en Kio/Mio (memory-bytes = 1024)
 QString TransmissionClient::formatBytesBinary(qint64 b)
 {
-    static const char *const units[5] = {"o", "Kio", "Mio", "Gio", "Tio"};
+    const QString units[5] = {tr("o", "unité"), tr("Kio", "unité"), tr("Mio", "unité"), tr("Gio", "unité"),
+                              tr("Tio", "unité")};
     return scaleBytes(b, 1024.0, units);
 }
 
@@ -893,11 +931,16 @@ QString TransmissionClient::formatSpeed(qint64 bps)
     return bps <= 0 ? QStringLiteral("—") : formatBytes(bps) + QStringLiteral("/s");
 }
 
+QString Formatter::bytes(qint64 b) const { return TransmissionClient::formatBytes(b); }
+QString Formatter::bytesBinary(qint64 b) const { return TransmissionClient::formatBytesBinary(b); }
+QString Formatter::speed(qint64 bps) const { return TransmissionClient::formatSpeed(bps); }
+QString Formatter::eta(qint64 s) const { return TransmissionClient::formatEta(s); }
+
 QString TransmissionClient::formatEta(qint64 s)
 {
     if (s < 0) return QString();
-    if (s < 60) return QStringLiteral("%1 s").arg(s);
-    if (s < 3600) return QStringLiteral("%1 min").arg(s / 60);
-    if (s < 86400) return QStringLiteral("%1 h %2").arg(s / 3600).arg((s % 3600) / 60, 2, 10, QChar('0'));
-    return QStringLiteral("%1 j").arg(s / 86400);
+    if (s < 60) return tr("%1 s").arg(s);
+    if (s < 3600) return tr("%1 min").arg(s / 60);
+    if (s < 86400) return tr("%1 h %2").arg(s / 3600).arg((s % 3600) / 60, 2, 10, QChar('0'));
+    return tr("%1 j").arg(s / 86400);
 }

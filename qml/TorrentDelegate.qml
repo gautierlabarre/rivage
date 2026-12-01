@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Gautier LABARRE
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -210,7 +213,10 @@ Rectangle {
         }
         ActionItem {
             danger: true
-            text: qsTr("Retirer et mettre les fichiers à la corbeille")
+            // Démon distant : son dossier n'est pas forcément celui qui porte le même chemin ici
+            enabled: transmission.daemonIsLocal
+            text: transmission.daemonIsLocal ? qsTr("Retirer et mettre les fichiers à la corbeille")
+                                             : qsTr("Corbeille : démon local uniquement")
             onTriggered: transmission.removeAndTrash(row.torrentId, row.downloadDir, row.name)
         }
     }
@@ -301,13 +307,13 @@ Rectangle {
             }
             Text {
                 visible: row.error === 0 && row.rateDown > 0
-                text: "↓ " + transmission.formatSpeed(row.rateDown)
+                text: "↓ " + transmission.format.speed(row.rateDown)
                 color: Theme.accentLegible
                 font { family: Theme.monoFamily; pixelSize: Theme.fontSmall }
             }
             Text {
                 visible: row.error === 0 && row.rateUp > 0
-                text: "↑ " + transmission.formatSpeed(row.rateUp)
+                text: "↑ " + transmission.format.speed(row.rateUp)
                 color: Theme.seed
                 font { family: Theme.monoFamily; pixelSize: Theme.fontSmall }
             }
@@ -338,12 +344,12 @@ Rectangle {
 
     // Temps restant en téléchargement, ratio en partage, rien sinon
     function timeText() {
-        if (row.category === "downloading" && row.eta >= 0) return transmission.formatEta(row.eta)
+        if (row.category === "downloading" && row.eta >= 0) return transmission.format.eta(row.eta)
         if (row.category === "seeding") return qsTr("ratio %1").arg(row.ratio < 0 ? "—" : row.ratio.toFixed(2))
         return ""
     }
     function sizeText() {
-        return row.size <= 0 ? qsTr("Métadonnées…") : transmission.formatBytes(row.size)
+        return row.size <= 0 ? qsTr("Métadonnées…") : transmission.format.bytes(row.size)
     }
 
     function statusText() {

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Gautier LABARRE
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -18,10 +21,12 @@ Popup {
     onOpened: {
         hostField.text = transmission.host
         portField.text = transmission.port
+        httpsCheck.checked = transmission.https
         userField.text = transmission.username
         passField.text = transmission.password
         ignoreCheck.checked = transmission.ignoreEnabled
         ignoreField.text = transmission.ignorePatterns
+        languagePick.value = appLanguage.language
         loadSession()
     }
 
@@ -124,6 +129,8 @@ Popup {
                 Label { text: qsTr("Mot de passe") }
                 Field { id: passField; echoMode: TextInput.Password }
             }
+            Check { id: httpsCheck; text: qsTr("Connexion chiffrée (HTTPS)") }
+            Hint { text: qsTr("Transmission ne parle qu'en HTTP : HTTPS suppose un reverse proxy (nginx, Caddy…) devant le démon, avec un certificat reconnu par ce PC. Sans HTTPS, le mot de passe circule en clair sur le réseau.") }
 
             Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: Theme.border }
 
@@ -144,7 +151,7 @@ Popup {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
-                    Field { id: dirField; placeholderText: "/chemin/vers/le/dossier"; font.family: Theme.monoFamily }
+                    Field { id: dirField; placeholderText: qsTr("/chemin/vers/le/dossier"); font.family: Theme.monoFamily }
                     Button {
                         text: qsTr("Parcourir…")
                         onClicked: {
@@ -208,6 +215,24 @@ Popup {
                 Hint { text: qsTr("Appliqué aux torrents ajoutés depuis Rivage (fichier .torrent, magnet, glisser-déposer), dès que la liste des fichiers est connue. Un torrent dont tous les fichiers correspondraient est laissé tel quel. Tu peux recocher un fichier dans Détails → Fichiers.") }
             }
 
+            Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: Theme.border }
+
+            // ─── Langue de l'interface (réglage de Rivage) ───
+            SectionTitle { text: qsTr("Langue") }
+            SegmentedControl {
+                id: languagePick
+                property string value: ""   // "" = langue du système
+                Layout.fillWidth: true
+                // Les noms de langue restent dans leur propre langue, quelle que soit celle de l'interface
+                model: [
+                    { key: "",   label: qsTr("Langue du système") },
+                    { key: "fr", label: "Français" },
+                    { key: "en", label: "English" }
+                ]
+                current: value
+                onSelected: (key) => value = key
+            }
+
             RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: 8
@@ -227,6 +252,7 @@ Popup {
                         // Les réglages de session appartiennent au démon actuellement connecté :
                         // on ne les envoie pas si l'utilisateur vient de changer d'hôte ou de port.
                         const sameDaemon = newHost === transmission.host && newPort === transmission.port
+                                           && httpsCheck.checked === transmission.https
                         if (transmission.connected && sameDaemon) {
                             transmission.saveSessionSettings(slowCheck.checked,
                                                              parseInt(slowDownField.text) || 50,
@@ -238,9 +264,11 @@ Popup {
                         transmission.ignorePatterns = ignoreField.text.trim()
                         transmission.host = newHost
                         transmission.port = newPort
+                        transmission.https = httpsCheck.checked
                         transmission.username = userField.text
                         transmission.password = passField.text
                         transmission.saveSettings()
+                        appLanguage.language = languagePick.value
                         root.close()
                     }
                     contentItem: Text { text: parent.text; color: Theme.accentText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter }

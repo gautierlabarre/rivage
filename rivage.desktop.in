@@ -1,11 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Gautier LABARRE
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 [Desktop Entry]
 Type=Application
 Name=Rivage
-GenericName=Client Transmission
-Comment=Interface pour transmission-daemon
+GenericName=Transmission Client
+GenericName[fr]=Client Transmission
+Comment=Desktop client for transmission-daemon
+Comment[fr]=Interface pour transmission-daemon
 Exec=@CMAKE_INSTALL_FULL_BINDIR@/rivage %U
 Icon=rivage
 Terminal=false
 Categories=Network;FileTransfer;P2P;Qt;KDE;
+Keywords=torrent;bittorrent;magnet;transmission;
 MimeType=application/x-bittorrent;x-scheme-handler/magnet;
 StartupNotify=true
