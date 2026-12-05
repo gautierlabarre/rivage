@@ -547,6 +547,20 @@ private slots:
         QCOMPARE(QFile::permissions(QSettings().fileName()) & others, QFile::Permissions());
     }
 
+    void emptyPasswordLineIsDropped()
+    {
+        {
+            QSettings s;
+            s.clear();
+            s.setValue("rpc/host", "127.0.0.1");
+            s.setValue("rpc/port", int(d->port()));
+            s.setValue("rpc/password", "");
+        }
+        c = std::make_unique<TransmissionClient>();
+        QTRY_VERIFY(c->connected());
+        QVERIFY(!QSettings().contains("rpc/password"));
+    }
+
     void requestsWaitForThePassword()
     {
         {

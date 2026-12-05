@@ -40,6 +40,8 @@ void SecretStore::load()
 {
     restrictSettingsFile();
     const QString inFile = QSettings().value(kSettingsKey).toString();
+    if (inFile.isEmpty())
+        removeFromFile();   // an empty "password=" line left by an older version
 
 #ifdef HAVE_QTKEYCHAIN
     if (m_keychain) {
