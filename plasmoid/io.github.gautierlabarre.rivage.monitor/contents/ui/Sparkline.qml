@@ -5,7 +5,7 @@ import QtQuick
 
 // Full-width speed graph (gradient area + line), auto-scaled.
 // No dependency on the theme: this file is copied verbatim into the Plasma widget
-// (plasmoid/org.rivage.monitor/contents/ui/Sparkline.qml, checked by the tests); the colour is a parameter.
+// (plasmoid/io.github.gautierlabarre.rivage.monitor/contents/ui/Sparkline.qml, checked by the tests); the colour is a parameter.
 Canvas {
     id: root
     property var values: []                 // bytes/s, oldest first

@@ -84,7 +84,7 @@ jobs:
 
           # The installed launcher has an absolute Exec path; inside an AppImage it must be relative.
           # Fix it in the AppDir itself: that is the copy linuxdeploy ends up reading.
-          sed -i 's|^Exec=.*|Exec=rivage %U|' AppDir/usr/share/applications/rivage.desktop
+          sed -i 's|^Exec=.*|Exec=rivage %U|' AppDir/usr/share/applications/io.github.gautierlabarre.Rivage.desktop
 
           base=https://github.com/linuxdeploy
           curl -fsSL -o linuxdeploy        $base/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
@@ -94,8 +94,8 @@ jobs:
           export PATH="$PWD:$PATH"
           ./linuxdeploy \
             --appdir AppDir \
-            --desktop-file AppDir/usr/share/applications/rivage.desktop \
-            --icon-file icons/rivage.png \
+            --desktop-file AppDir/usr/share/applications/io.github.gautierlabarre.Rivage.desktop \
+            --icon-file icons/hicolor/256x256/apps/io.github.gautierlabarre.Rivage.png \
             --plugin qt \
             --output appimage
 

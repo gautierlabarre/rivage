@@ -107,7 +107,7 @@ then fill in the entries marked `unfinished` (Qt Linguist, or by hand). The `.qm
 the executable at build time.
 
 Plasma widget: source strings in English (`i18n()`, the KDE convention), French translation in `plasmoid/po/fr.po`,
-compiled by CMake and installed as `share/locale/fr/LC_MESSAGES/plasma_applet_org.rivage.monitor.mo`.
+compiled by CMake and installed as `share/locale/fr/LC_MESSAGES/plasma_applet_io.github.gautierlabarre.rivage.monitor.mo`.
 
 ## Ideas for later
 
@@ -117,14 +117,14 @@ compiled by CMake and installed as `share/locale/fr/LC_MESSAGES/plasma_applet_or
 
 ## Plasma widget (plasmoid)
 
-`plasmoid/org.rivage.monitor`: download speed, graph, and a single contextual button
+`plasmoid/io.github.gautierlabarre.rivage.monitor`: download speed, graph, and a single contextual button
 (pause if torrents are active, resume if everything is paused).
 Clicking the background opens the application. Settings (host, port, HTTPS, credentials)
 are in the widget configuration.
 
 `cmake --install` copies it to `<prefix>/share/plasma/plasmoids/`; then restart plasmashell
 (`systemctl --user restart plasma-plasmashell`). By hand: `kpackagetool6 --type Plasma/Applet --install
-plasmoid/org.rivage.monitor` (`--upgrade` to update; translations are then not installed).
+plasmoid/io.github.gautierlabarre.rivage.monitor` (`--upgrade` to update; translations are then not installed).
 
 The widget must stay a self-contained package: `Sparkline.qml` therefore exists in two identical copies
 (`qml/` and `plasmoid/…/contents/ui/`), and a test checks they do not diverge.

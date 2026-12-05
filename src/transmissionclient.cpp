@@ -855,8 +855,8 @@ void TransmissionClient::desktopNotify(const QString &message)
     QDBusMessage msg = QDBusMessage::createMethodCall(
         "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
         "org.freedesktop.Notifications", "Notify");
-    msg << QStringLiteral("Rivage") << uint(0) << QStringLiteral("rivage") << QStringLiteral("Rivage") << message
-        << QStringList() << QVariantMap{{QStringLiteral("desktop-entry"), QStringLiteral("rivage")}} << 5000;
+    msg << QStringLiteral("Rivage") << uint(0) << QStringLiteral(RIVAGE_APP_ID) << QStringLiteral("Rivage") << message
+        << QStringList() << QVariantMap{{QStringLiteral("desktop-entry"), QStringLiteral(RIVAGE_APP_ID)}} << 5000;
     QDBusConnection::sessionBus().asyncCall(msg);
 #else
     Q_UNUSED(message)

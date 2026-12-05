@@ -22,4 +22,4 @@ rivage_test(tst_client fakedaemon.h)
 add_test(NAME sparkline_copies_identical
          COMMAND ${CMAKE_COMMAND} -E compare_files
                  ${PROJECT_SOURCE_DIR}/qml/Sparkline.qml
-                 ${PROJECT_SOURCE_DIR}/plasmoid/org.rivage.monitor/contents/ui/Sparkline.qml)
+                 ${PROJECT_SOURCE_DIR}/plasmoid/io.github.gautierlabarre.rivage.monitor/contents/ui/Sparkline.qml)
