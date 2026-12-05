@@ -2,6 +2,8 @@
 
 A small desktop client for `transmission-daemon`, written in C++/Qt 6 + QML, with a KDE Plasma widget.
 
+![Rivage downloading the Arch Linux ISO](docs/screenshot.png)
+
 ## Download
 
 Every release (tag `v*`) ships an **AppImage** in the GitHub *Releases* tab: make it executable
