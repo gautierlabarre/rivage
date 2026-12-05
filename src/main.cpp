@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <QDir>
+#include <cstdio>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QUrl>
@@ -35,6 +36,21 @@ static QStringList itemsFromArguments(const QStringList &args)
 
 int main(int argc, char *argv[])
 {
+    // --version and --help need no display (and no running instance): answer before Qt starts
+    for (int i = 1; i < argc; ++i) {
+        const QByteArray arg(argv[i]);
+        if (arg == "--version" || arg == "-v") {
+            printf("Rivage %s\n", RIVAGE_VERSION);
+            return 0;
+        }
+        if (arg == "--help" || arg == "-h") {
+            printf("Usage: rivage [--version] [--help] [magnet-link | torrent-file | url]...\n"
+                   "Desktop client for transmission-daemon. Items given on the command line are added to\n"
+                   "the running window, or to a new one.\n");
+            return 0;
+        }
+    }
+
     // On KDE, follow the desktop colour scheme and fonts (like Dolphin),
     // even if the launcher did not pass the variable on.
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORMTHEME")
@@ -44,6 +60,7 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
     app.setOrganizationName("rivage");
     app.setApplicationName("rivage");
+    app.setApplicationVersion(QStringLiteral(RIVAGE_VERSION));
     app.setApplicationDisplayName("Rivage");
     app.setDesktopFileName(QStringLiteral(RIVAGE_APP_ID));
     app.setWindowIcon(QIcon(QStringLiteral(":/icons/rivage.png")));

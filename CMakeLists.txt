@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 cmake_minimum_required(VERSION 3.21)
-project(rivage VERSION 0.1 LANGUAGES CXX)
+project(rivage VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -35,7 +35,7 @@ add_library(rivage_core STATIC
     src/secretstore.h src/secretstore.cpp
 )
 target_include_directories(rivage_core PUBLIC src)
-target_compile_definitions(rivage_core PUBLIC RIVAGE_APP_ID="${RIVAGE_APP_ID}")
+target_compile_definitions(rivage_core PUBLIC RIVAGE_APP_ID="${RIVAGE_APP_ID}" RIVAGE_VERSION="${PROJECT_VERSION}")
 target_link_libraries(rivage_core PUBLIC Qt6::Core Qt6::Gui Qt6::Network)
 
 # RPC password in KWallet / Secret Service rather than in the settings file
@@ -111,6 +111,8 @@ configure_file(${RIVAGE_APP_ID}.desktop.in ${CMAKE_CURRENT_BINARY_DIR}/${RIVAGE_
 install(TARGETS rivage RUNTIME DESTINATION bin)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${RIVAGE_APP_ID}.desktop DESTINATION share/applications)
 install(DIRECTORY icons/hicolor DESTINATION share/icons)
+# AppStream metadata (software centres, Flathub, AppImage catalogues)
+install(FILES ${RIVAGE_APP_ID}.metainfo.xml DESTINATION share/metainfo)
 if(RIVAGE_INSTALL_PLASMOID)
     # With the ~/.local prefix: same place as "kpackagetool6 --install" (restart plasmashell afterwards)
     install(DIRECTORY plasmoid/io.github.gautierlabarre.rivage.monitor DESTINATION share/plasma/plasmoids)

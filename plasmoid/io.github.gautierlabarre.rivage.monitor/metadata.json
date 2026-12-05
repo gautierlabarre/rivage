@@ -12,7 +12,7 @@
         "Id": "io.github.gautierlabarre.rivage.monitor",
         "License": "GPL-3.0-or-later",
         "Name": "Rivage",
-        "Version": "0.1"
+        "Version": "0.1.0"
     },
     "X-Plasma-API": "declarativeappletscript",
     "X-Plasma-API-Minimum-Version": "6.0",
