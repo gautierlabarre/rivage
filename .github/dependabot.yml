@@ -7,3 +7,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # One pull request for all the actions: CI then tests them together (upload-artifact and download-artifact
+    # must stay compatible with each other). Pinned SHAs are kept, with the version comment updated.
+    groups:
+      github-actions:
+        patterns: ["*"]
