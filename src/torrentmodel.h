@@ -7,8 +7,8 @@
 
 #include <QSortFilterProxyModel>
 
-// Liste des torrents, mise à jour en place par id (voir JsonListModel). Les nouveaux passent en tête, les plus
-// récents d'abord.
+// List of torrents, updated in place by id (see JsonListModel). New ones go on top, the most
+// recent first.
 class TorrentModel : public JsonListModel
 {
     Q_OBJECT
@@ -19,7 +19,7 @@ class TorrentModel : public JsonListModel
     Q_PROPERTY(int errorCount READ errorCount NOTIFY countChanged)
 
 public:
-    // Statuts RPC de Transmission
+    // Transmission RPC statuses
     enum Status { Stopped = 0, CheckWait = 1, Check = 2, DownloadWait = 3,
                   Download = 4, SeedWait = 5, Seed = 6 };
     Q_ENUM(Status)
@@ -41,7 +41,7 @@ public:
     int pausedCount() const { return countIn(QStringLiteral("paused")); }
     int errorCount() const { return countIn(QStringLiteral("error")); }
 
-    // Catégorie d'affichage d'un torrent : error / paused / checking / downloading / seeding
+    // Display category of a torrent: error / paused / checking / downloading / seeding
     static QString category(const QJsonObject &t);
 
 signals:
@@ -51,15 +51,15 @@ protected:
     QString keyOf(const QJsonObject &item) const override;
     bool newItemsFirst() const override { return true; }
     void orderNewItems(QVector<QJsonObject> &fresh) const override;
-    // Les compteurs par statut peuvent bouger même sans changement de taille
+    // Per-status counters can change even when the size does not
     void changed() override { emit countChanged(); }
 
 private:
     int countIn(const QString &category) const;
 };
 
-// Filtre par catégorie (all / downloading / seeding / paused / error) et par nom.
-// Trié selon la position dans la file d'attente de Transmission (égalité : par id).
+// Filter by category (all / downloading / seeding / paused / error) and by name.
+// Sorted by position in Transmission's queue (tie: by id).
 class TorrentFilter : public QSortFilterProxyModel
 {
     Q_OBJECT
@@ -73,7 +73,7 @@ public:
     QString search() const { return m_search; }
     void setSearch(const QString &s);
 
-    // Position dans la file du torrent affiché à la ligne `row` (-1 si hors liste)
+    // Queue position of the torrent shown at row `row` (-1 if not in the list)
     Q_INVOKABLE int queuePositionAt(int row) const;
 
 signals:
@@ -85,7 +85,7 @@ protected:
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override;
 
 private:
-    // Qt 6.10 remplace invalidateFilter() (déprécié) par begin/endFilterChange() autour du changement
+    // Qt 6.10 replaces invalidateFilter() (deprecated) with begin/endFilterChange() around the change
     void beginFilterUpdate();
     void endFilterUpdate();
 

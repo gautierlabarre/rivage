@@ -9,7 +9,7 @@
         "Description[fr]": "Débit de réception, courbe et pause/reprise pour Transmission",
         "EnabledByDefault": true,
         "Icon": "folder-download",
-        "Id": "org.rivage.monitor",
+        "Id": "io.github.gautierlabarre.rivage.monitor",
         "License": "GPL-3.0-or-later",
         "Name": "Rivage",
         "Version": "0.1"

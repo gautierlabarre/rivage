@@ -9,8 +9,8 @@
 
 #include <memory>
 
-// Le client réel face à un faux démon RPC local. Les réglages (QSettings) sont isolés dans un dossier temporaire et
-// pointent vers le faux démon avant la construction du client : rien ne touche localhost:9091 ni ~/.config.
+// The real client against a fake local RPC daemon. Settings (QSettings) are isolated in a temporary folder and
+// point to the fake daemon before the client is built: nothing touches localhost:9091 or ~/.config.
 class TstClient : public QObject
 {
     Q_OBJECT
@@ -36,7 +36,7 @@ class TstClient : public QObject
         s.sync();
         c = std::make_unique<TransmissionClient>();
         notified = std::make_unique<QSignalSpy>(c.get(), &TransmissionClient::notify);
-        // Premier tour de rafraîchissement terminé (liste, statistiques, réglages de session)
+        // First refresh round done (list, statistics, session settings)
         QTRY_VERIFY(d->count("torrent-get") >= 1 && d->count("session-stats") >= 1 && d->count("session-get") >= 1);
         QTRY_VERIFY(c->connected());
         QTest::qWait(30);
@@ -67,6 +67,7 @@ private slots:
     void initTestCase()
     {
         QVERIFY(m_settingsDir.isValid() && m_files.isValid());
+        QStandardPaths::setTestModeEnabled(true);   // keeps the password out of the real secret store
         QCoreApplication::setOrganizationName("rivage-tests");
         QCoreApplication::setApplicationName("tst_client");
         QSettings::setDefaultFormat(QSettings::IniFormat);
@@ -86,7 +87,7 @@ private slots:
         d.reset();
     }
 
-    // ─── Protocole ───
+    // ─── Protocol ───
     void sessionHandshakeAndModel()
     {
         d->torrents = {torrent(1), torrent(2, 6)};
@@ -94,7 +95,7 @@ private slots:
         QTRY_COMPARE(c->model()->rowCount(), 2);
         QCOMPARE(c->downloadDir(), QStringLiteral("/nonexistent-rivage-test"));
         QVERIFY(c->connected());
-        // Sans jeton, le démon a répondu 409 ; les requêtes journalisées sont celles qui ont ensuite présenté le bon
+        // Without a token, the daemon answered 409; the logged requests are the ones that then presented the right one
         QVERIFY(d->conflicts > 0);
     }
 
@@ -103,7 +104,7 @@ private slots:
         startClient();
         d->handlers["torrent-start"] = [](const QJsonObject &) { return FakeDaemon::fail("no such torrent"); };
         c->start(42);
-        QTRY_VERIFY(notifiedWith("Erreur : no such torrent"));
+        QTRY_VERIFY(notifiedWith("Error: no such torrent"));
     }
 
     void backgroundErrorsToastOnlyOnce()
@@ -124,7 +125,7 @@ private slots:
         for (const auto &args : *notified) toasts += args.first().toString().contains("session-get");
         QCOMPARE(toasts, 1);
 
-        failing = false;      // un succès réarme le signalement
+        failing = false;      // a success re-arms the reporting
         refreshAndWait();
         failing = true;
         refreshAndWait();
@@ -133,10 +134,10 @@ private slots:
         QCOMPARE(toasts, 2);
     }
 
-    // ─── Retrait et annulation ───
+    // ─── Removal and undo ───
     void removeOffersUndoAndUndoReAdds()
     {
-        d->torrents = {torrent(5, 0)};   // en pause
+        d->torrents = {torrent(5, 0)};   // paused
         startClient();
         d->handlers["torrent-get"] = [&](const QJsonObject &a) {
             if (a.value("ids").toArray() == QJsonArray{5})
@@ -151,7 +152,7 @@ private slots:
         QVERIFY(c->undoAvailable());
         const int rm = d->find("torrent-remove");
         QVERIFY(rm >= 0);
-        QCOMPARE(d->served.at(rm).args.value("delete-local-data").toBool(true), false);   // fichiers conservés
+        QCOMPARE(d->served.at(rm).args.value("delete-local-data").toBool(true), false);   // files kept
 
         c->undoTrash();
         QVERIFY(!c->undoAvailable());
@@ -159,8 +160,8 @@ private slots:
         const QJsonObject add = d->served.at(d->find("torrent-add")).args;
         QCOMPARE(add.value("filename").toString(), QStringLiteral("magnet:?xt=urn:btih:abc"));
         QCOMPARE(add.value("download-dir").toString(), QStringLiteral("/dl"));
-        QCOMPARE(add.value("paused").toBool(), true);   // il était en pause : il le reste
-        QTRY_VERIFY(notifiedWith("Suppression annulée"));
+        QCOMPARE(add.value("paused").toBool(), true);   // it was paused: it stays paused
+        QTRY_VERIFY(notifiedWith("Removal undone"));
     }
 
     void undoPrefersTheTorrentFileWhenReadable()
@@ -196,20 +197,20 @@ private slots:
         };
         QSignalSpy offered(c.get(), &TransmissionClient::undoOffered);
         c->remove(5);
-        QTRY_VERIFY(notifiedWith("Torrent retiré"));
+        QTRY_VERIFY(notifiedWith("Torrent removed"));
         QCOMPARE(offered.count(), 0);
         QVERIFY(!c->undoAvailable());
     }
 
-    // ─── Ajout d'un .torrent ───
+    // ─── Adding a .torrent ───
     void trashIsRefusedForARemoteDaemon()
     {
         startClient();
         const QString file = writeFile("keep.bin", "data").toLocalFile();
-        c->setHost("nas.example");   // pas enregistré : seul compte l'hôte visé
+        c->setHost("nas.example");   // not saved: only the targeted host matters
         QVERIFY(!c->daemonIsLocal());
         c->removeAndTrash(5, m_files.path(), "keep.bin");
-        QVERIFY(notifiedWith("démon local"));
+        QVERIFY(notifiedWith("local daemon"));
         QVERIFY(QFileInfo::exists(file));
         QTest::qWait(50);
         QCOMPARE(d->find("torrent-remove"), -1);
@@ -232,16 +233,16 @@ private slots:
         big.close();
         const QList<QUrl> bad{
             QUrl::fromLocalFile(m_files.filePath("missing.torrent")),
-            QUrl::fromLocalFile(m_files.path()),   // un dossier
+            QUrl::fromLocalFile(m_files.path()),   // a folder
             writeFile("text.torrent", "just some text, not bencode"),
             writeFile("noinfo.torrent", "d3:fooi1ee"),
             QUrl::fromLocalFile(big.fileName()),
-            QUrl("https://example.org/a.torrent"),   // pas un fichier local
+            QUrl("https://example.org/a.torrent"),   // not a local file
         };
         for (const QUrl &u : bad) {
             notified->clear();
             c->addTorrentFile(u);
-            QCOMPARE(notified->count(), 1);          // erreur signalée tout de suite, sans réseau
+            QCOMPARE(notified->count(), 1);          // error reported right away, without network
         }
         QTest::qWait(50);
         QCOMPARE(d->count("torrent-add"), 0);
@@ -264,7 +265,7 @@ private slots:
         c->addTorrentFile(file);
         QTRY_VERIFY(d->find("torrent-start") >= 0);
 
-        // Ordre : ajout en pause → lecture des fichiers → décochage → démarrage. Rien ne démarre avant le tri.
+        // Order: add paused → read files → uncheck → start. Nothing starts before sorting.
         const int add = d->find("torrent-add");
         const int get = d->find("torrent-get", FakeDaemon::forId(7));
         const int set = d->find("torrent-set", FakeDaemon::forId(7));
@@ -272,7 +273,7 @@ private slots:
         QVERIFY(add >= 0 && get > add && set > get && start > set);
         QCOMPARE(d->served.at(add).args.value("paused").toBool(), true);
         QCOMPARE(d->served.at(set).args.value("files-unwanted").toArray(), QJsonArray{1});
-        QVERIFY(notifiedWith("Torrent ajouté : T (1 fichier(s) ignoré(s))"));
+        QVERIFY(notifiedWith("Torrent added: T (1 file(s) skipped)"));
     }
 
     void pausedAddStartsEvenWhenSortingFails()
@@ -290,7 +291,7 @@ private slots:
         };
         d->handlers["torrent-set"] = [](const QJsonObject &) { return FakeDaemon::fail("nope"); };
         c->addTorrentFile(file);
-        QTRY_VERIFY(d->find("torrent-start", FakeDaemon::forId(7)) >= 0);   // jamais laissé en pause
+        QTRY_VERIFY(d->find("torrent-start", FakeDaemon::forId(7)) >= 0);   // never left paused
     }
 
     void pausedAddStartsDirectlyWhenNothingToIgnore()
@@ -328,7 +329,7 @@ private slots:
 
     void noPausedAddWhenDaemonDoesNotStartAddedTorrents()
     {
-        d->sessionGet["start-added-torrents"] = false;   // on ne passe pas outre le réglage du démon
+        d->sessionGet["start-added-torrents"] = false;   // the daemon's setting is not overridden
         startClient();
         d->handlers["torrent-add"] = [](const QJsonObject &) {
             return FakeDaemon::ok({{"torrent-added", QJsonObject{{"id", 7}, {"name", "T"}}}});
@@ -340,7 +341,7 @@ private slots:
         QCOMPARE(d->count("torrent-start"), 0);
     }
 
-    // ─── Magnet : démarre pour recevoir ses métadonnées, trié ensuite ; une requête en échec est retentée ───
+    // ─── Magnet: starts to receive its metadata, sorted afterwards; a failing request is retried ───
     void magnetIsNotPausedAndIsSortedOnceMetadataArrive()
     {
         startClient();
@@ -351,8 +352,8 @@ private slots:
         d->handlers["torrent-get"] = [&](const QJsonObject &a) {
             if (a.value("ids").toArray() == QJsonArray{8}) {
                 ++filesRequests;
-                if (filesRequests == 1) return FakeDaemon::fail("boom");           // échec : le tour suivant réessaie
-                if (filesRequests == 2) return FakeDaemon::ok({{"torrents", QJsonArray{QJsonObject{{"files", QJsonArray()}}}}});   // pas encore de métadonnées
+                if (filesRequests == 1) return FakeDaemon::fail("boom");           // failure: the next tick retries
+                if (filesRequests == 2) return FakeDaemon::ok({{"torrents", QJsonArray{QJsonObject{{"files", QJsonArray()}}}}});   // no metadata yet
                 return FakeDaemon::ok({{"torrents", QJsonArray{QJsonObject{{"files", QJsonArray{
                     QJsonObject{{"name", "M/a.mkv"}}, QJsonObject{{"name", "M/x.NFO"}}}}}}}});
             }
@@ -361,9 +362,9 @@ private slots:
         c->addMagnet("  magnet:?xt=urn:btih:def  ");
         QTRY_VERIFY(d->find("torrent-add") >= 0);
         const QJsonObject add = d->served.at(d->find("torrent-add")).args;
-        QCOMPARE(add.value("filename").toString(), QStringLiteral("magnet:?xt=urn:btih:def"));   // espaces retirés
+        QCOMPARE(add.value("filename").toString(), QStringLiteral("magnet:?xt=urn:btih:def"));   // spaces removed
         QVERIFY(!add.contains("paused"));
-        // Bridé dès l'ajout, puis décoché + libéré dans une même requête une fois les métadonnées là
+        // Throttled from the start, then unchecked + released in a single request once the metadata is there
         const auto isThrottle = [](const QJsonObject &a) { return a.value("downloadLimited").toBool(); };
         QTRY_VERIFY_WITH_TIMEOUT(d->find("torrent-set", [](const QJsonObject &a) { return a.contains("files-unwanted"); }) >= 0, 6000);
         const int throttle = d->find("torrent-set", [&](const QJsonObject &a) { return FakeDaemon::forId(8)(a) && isThrottle(a); });
@@ -396,7 +397,7 @@ private slots:
     void staleThrottlesFromPreviousSessionAreReleased()
     {
         c.reset();
-        {   // pas startClient() : il efface les réglages et le journal du premier tour, où la libération a lieu
+        {   // not startClient(): it wipes the settings and the log of the first round, where the release happens
             QSettings s;
             s.clear();
             s.setValue("rpc/host", "127.0.0.1");
@@ -426,11 +427,11 @@ private slots:
             return FakeDaemon::ok({{"torrent-duplicate", QJsonObject{{"id", 7}}}});
         };
         c->addMagnet("magnet:?xt=urn:btih:def");
-        QTRY_VERIFY(notifiedWith("déjà dans la liste"));
+        QTRY_VERIFY(notifiedWith("already in the list"));
         QCOMPARE(d->count("torrent-start"), 0);
     }
 
-    // ─── Panneau de détails ───
+    // ─── Details panel ───
     void detailsFetchOnlyWhatTheTabNeeds()
     {
         startClient();
@@ -455,14 +456,14 @@ private slots:
         c->showDetails(3);
         QTRY_VERIFY(d->find("torrent-get", FakeDaemon::forId(3)) >= 0);
         QJsonObject first = d->served.at(d->find("torrent-get", FakeDaemon::forId(3))).args;
-        QVERIFY(has(first, "files") && has(first, "hashString") && has(first, "fileStats"));   // lecture initiale + onglet Fichiers
+        QVERIFY(has(first, "files") && has(first, "hashString") && has(first, "fileStats"));   // initial read + Files tab
         QVERIFY(!has(first, "peers"));
         QTRY_COMPARE(c->fileModel()->rowCount(), 2);
         QCOMPARE(c->trackerModel()->rowCount(), 1);
         QCOMPARE(c->details().value("fileCount").toInt(), 2);
         QCOMPARE(c->details().value("hashString").toString(), QStringLiteral("abc"));
 
-        // Onglet Pairs : la liste des fichiers (statique) n'est plus redemandée, ni leur avancement
+        // Peers tab: the (static) file list is not requested again, nor their progress
         d->served.clear();
         c->setDetailsTab(1);
         QTRY_VERIFY(d->find("torrent-get", FakeDaemon::forId(3)) >= 0);
@@ -471,7 +472,7 @@ private slots:
         QVERIFY(!has(second, "files") && !has(second, "fileStats") && !has(second, "hashString"));
         QTRY_COMPARE(c->peerModel()->rowCount(), 1);
 
-        // Onglet Infos : ni pairs ni fichiers
+        // Info tab: neither peers nor files
         d->served.clear();
         c->setDetailsTab(3);
         QTRY_VERIFY(d->find("torrent-get", FakeDaemon::forId(3)) >= 0);
@@ -487,11 +488,11 @@ private slots:
     void detailsClosesWhenTheTorrentVanishes()
     {
         startClient();
-        c->showDetails(99);   // le faux démon ne connaît pas ce torrent : liste vide
+        c->showDetails(99);   // the fake daemon does not know this torrent: empty list
         QTRY_COMPARE(c->detailsId(), -1);
     }
 
-    // ─── Réglages (item « Enregistrer ne vide plus la liste ») ───
+    // ─── Settings ("Save no longer clears the list") ───
     void saveSettingsKeepsTheListWhenTheDaemonIsTheSame()
     {
         d->torrents = {torrent(1)};
@@ -505,14 +506,77 @@ private slots:
         c->showDetails(1);
         QTRY_VERIFY(d->find("torrent-get", FakeDaemon::forId(1)) >= 0);
 
-        c->setPassword("autre");   // identifiants modifiés, même démon
+        c->setPassword("other");   // credentials changed, same daemon
         c->saveSettings();
-        QCOMPARE(c->model()->rowCount(), 1);   // pas de liste vide le temps du rafraîchissement
-        QCOMPARE(c->detailsId(), 1);           // le panneau de détails reste ouvert
+        QCOMPARE(c->model()->rowCount(), 1);   // no empty list while refreshing
+        QCOMPARE(c->detailsId(), 1);           // the details panel stays open
 
-        c->saveSettings();                     // « Enregistrer » sans rien changer
+        c->saveSettings();                     // "Save" without changing anything
         QCOMPARE(c->model()->rowCount(), 1);
         QCOMPARE(c->detailsId(), 1);
+    }
+
+    // ─── Password storage (without a secret store: the settings file, owner-only) ───
+    void savedPasswordIsInAnOwnerOnlyFile()
+    {
+        startClient();
+        c->setUsername("user");
+        c->setPassword("secret");
+        c->saveSettings();
+        QSettings s;
+        QCOMPARE(s.value("rpc/password").toString(), QStringLiteral("secret"));
+        const QFile::Permissions others = QFile::ReadGroup | QFile::WriteGroup | QFile::ReadOther | QFile::WriteOther;
+        QCOMPARE(QFile::permissions(s.fileName()) & others, QFile::Permissions());
+
+        c->setPassword(QString());   // an empty password is removed, not stored
+        c->saveSettings();
+        QVERIFY(!QSettings().contains("rpc/password"));
+    }
+
+    void existingSettingsFileIsRestrictedAtStartup()
+    {
+        {
+            QSettings s;
+            s.setValue("rpc/password", "old");
+            s.sync();
+            QVERIFY(QFile::setPermissions(s.fileName(), QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup
+                                                            | QFile::ReadOther));
+        }
+        startClient();
+        const QFile::Permissions others = QFile::ReadGroup | QFile::WriteGroup | QFile::ReadOther | QFile::WriteOther;
+        QCOMPARE(QFile::permissions(QSettings().fileName()) & others, QFile::Permissions());
+    }
+
+    void emptyPasswordLineIsDropped()
+    {
+        {
+            QSettings s;
+            s.clear();
+            s.setValue("rpc/host", "127.0.0.1");
+            s.setValue("rpc/port", int(d->port()));
+            s.setValue("rpc/password", "");
+        }
+        c = std::make_unique<TransmissionClient>();
+        QTRY_VERIFY(c->connected());
+        QVERIFY(!QSettings().contains("rpc/password"));
+    }
+
+    void requestsWaitForThePassword()
+    {
+        {
+            QSettings s;
+            s.clear();
+            s.setValue("rpc/host", "127.0.0.1");
+            s.setValue("rpc/port", int(d->port()));
+            s.setValue("rpc/username", "user");
+            s.setValue("rpc/password", "secret");
+        }
+        c = std::make_unique<TransmissionClient>();
+        c->addMagnet("magnet:?xt=urn:btih:abc");   // like a link given on the command line: before the password is read
+        QTRY_VERIFY(d->find("torrent-add") >= 0);
+        QVERIFY(!d->served.isEmpty());
+        for (const auto &r : std::as_const(d->served))
+            QCOMPARE(r.authorization, "Basic " + QByteArray("user:secret").toBase64());
     }
 
     void saveSettingsSwitchingDaemonClearsTheList()
@@ -527,7 +591,7 @@ private slots:
         other.torrents = {torrent(9)};
         c->setPort(other.port());
         c->saveSettings();
-        QCOMPARE(c->model()->rowCount(), 0);   // la liste de l'ancien démon disparaît tout de suite
+        QCOMPARE(c->model()->rowCount(), 0);   // the old daemon's list goes away right away
         QCOMPARE(c->detailsId(), -1);
         QTRY_COMPARE(c->model()->rowCount(), 1);
         QCOMPARE(c->model()->data(c->model()->index(0, 0), TorrentModel::IdRole).toInt(), 9);

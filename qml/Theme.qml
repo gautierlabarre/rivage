@@ -6,10 +6,10 @@ import QtQuick
 import Rivage.Backend
 
 // ─────────────────────────────────────────────────────────────
-//  Plus aucune couleur en dur : tout vient du thème du bureau.
-//  - fonds / textes / sélection : palette Qt (SystemPalette), suit le schéma KDE en direct
-//  - accent, positif, négatif, lien : kdeglobals via KdeColors (si KDE), sinon valeurs par défaut
-//  Ce fichier ne garde que la typo, les formes et les calculs dérivés.
+// No hard-coded colour left: everything comes from the desktop theme.
+// - backgrounds / text / selection: Qt palette (SystemPalette), follows the KDE scheme live
+// - accent, positive, negative, link: kdeglobals through KdeColors (on KDE), default values otherwise
+// This file only keeps typography, shapes and derived values.
 // ─────────────────────────────────────────────────────────────
 QtObject {
     id: root
@@ -19,14 +19,14 @@ QtObject {
     function mix(a, b, t) {
         return Qt.rgba(a.r * (1 - t) + b.r * t, a.g * (1 - t) + b.g * t, a.b * (1 - t) + b.b * t, 1)
     }
-    // Texte lisible (noir ou blanc) posé sur la couleur c
+    // Readable text (black or white) on top of colour c
     function contrast(c) {
         return (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) > 0.6 ? "#1a1a1a" : "#ffffff"
     }
 
     readonly property bool dark: (0.299 * pal.window.r + 0.587 * pal.window.g + 0.114 * pal.window.b) < 0.5
 
-    // Fonds (comme Dolphin : barre sur « Window », liste sur « View »)
+    // Backgrounds (like Dolphin: bar on "Window", list on "View")
     readonly property color window:       pal.window
     readonly property color surface:      pal.base
     readonly property color surfaceHover: mix(pal.base, pal.text, 0.07)
@@ -34,15 +34,15 @@ QtObject {
     readonly property color separator:    mix(pal.base, pal.text, 0.10)
     readonly property color segment:      pal.button
 
-    // Texte
+    // Text
     readonly property color text:      pal.windowText
     readonly property color textMuted: mix(pal.window, pal.windowText, 0.66)
     readonly property color textFaint: mix(pal.window, pal.windowText, 0.46)
 
-    // Accent et états
+    // Accent and states
     readonly property color accent: KdeColors.accent.valid ? KdeColors.accent : pal.highlight
     readonly property color accentText: contrast(accent)
-    // Accent éclairci (fond sombre) ou assombri (fond clair) pour rester lisible comme texte
+    // Accent lightened (dark background) or darkened (light background) to stay readable as text
     readonly property color accentLegible: mix(accent, dark ? Qt.rgba(1, 1, 1, 1) : Qt.rgba(0, 0, 0, 1), 0.28)
     readonly property color download: accent
     readonly property color seed:     KdeColors.positive.valid ? KdeColors.positive : (dark ? "#50aa5f" : "#1d9a50")
@@ -50,10 +50,10 @@ QtObject {
     readonly property color checking: KdeColors.link.valid     ? KdeColors.link     : (dark ? "#5aaaf0" : "#1d99f3")
     readonly property color paused:   textMuted
 
-    // Typo : police du bureau, mono pour les chiffres
+    // Typography: desktop font, monospace for numbers
     readonly property string fontFamily: Qt.application.font.family || "sans-serif"
-    // Première police à chasse fixe installée (Qt ne lit pas « A, B, C » comme une liste de repli : il retombait
-    // sur la police par défaut même quand Hack était là)
+    // First installed monospace font (Qt does not read "A, B, C" as a fallback list: it fell back
+    // to the default font even when Hack was there)
     readonly property string monoFamily: {
         const installed = Qt.fontFamilies()
         for (const family of ["JetBrains Mono", "Hack", "DejaVu Sans Mono"])
@@ -64,14 +64,14 @@ QtObject {
     readonly property int    fontSmall:  11
     readonly property int    fontBig:    38
 
-    // Formes
+    // Shapes
     readonly property int radius:      10
     readonly property int radiusSmall: 6
     readonly property int spacing:     12
     readonly property int controlHeight: 36
     readonly property int sideMargin:  14
 
-    // Couleur d'un état quand elle sert à écrire du texte
+    // Colour of a state when it is used to write text
     function textColorFor(category) {
         return category === "downloading" ? accentLegible : colorFor(category)
     }

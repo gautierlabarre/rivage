@@ -5,8 +5,8 @@
 
 #include "language.h"
 
-// Choix de la langue de l'interface : le réglage s'il y en a un, sinon la langue préférée du système qu'on sait
-// afficher, l'anglais à défaut
+// Choice of the interface language: the setting if there is one, otherwise the preferred system language we can
+// display, English otherwise
 class TstLanguage : public QObject
 {
     Q_OBJECT

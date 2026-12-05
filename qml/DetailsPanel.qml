@@ -5,9 +5,9 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Détails d'un torrent : fichiers (avec case « télécharger »), pairs, trackers, infos.
-// Glisse par-dessus la liste (l'en-tête avec le débit reste visible) ; Échap ou ← pour revenir.
-// Les données viennent de transmission.detailsId / fileModel / peerModel / trackerModel / details.
+// Torrent details: files (with a "download" checkbox), peers, trackers, info.
+// Slides over the list (the header with the speed stays visible); Esc or ← to go back.
+// Data comes from transmission.detailsId / fileModel / peerModel / trackerModel / details.
 Item {
     id: root
 
@@ -17,13 +17,13 @@ Item {
 
     clip: true
     visible: sheet.x < width
-    // Onglet visible (0 fichiers, 1 pairs, 2 trackers, 3 infos) : seul lui est rafraîchi par le client
+    // Visible tab (0 files, 1 peers, 2 trackers, 3 info): only this one is refreshed by the client
     property int currentTab: 0
     onCurrentTabChanged: transmission.setDetailsTab(currentTab)
     onShownChanged: if (shown) currentTab = 0
 
-    // Nombre affiché sur chaque onglet (-1 : aucun). Les listes des onglets masqués ne sont pas rafraîchies :
-    // les compteurs viennent des infos, toujours à jour.
+    // Number shown on each tab (-1: none). Lists of hidden tabs are not refreshed:
+    // the counters come from the info, which is always up to date.
     function tabCount(key) {
         switch (key) {
         case 0: return d.fileCount !== undefined ? d.fileCount : -1
@@ -35,8 +35,8 @@ Item {
 
     function close() { transmission.closeDetails() }
 
-    // Horloge (en secondes) du compte à rebours « prochaine annonce » : sans elle le texte ne se recalcule que
-    // quand les données changent. Elle ne tourne que sur l'onglet Trackers.
+    // Clock (in seconds) for the "next announce" countdown: without it the text is only recomputed
+    // when the data changes. It only runs on the Trackers tab.
     property real now: Date.now() / 1000
     Timer {
         interval: 1000; repeat: true
@@ -53,14 +53,14 @@ Item {
         color: Theme.surface
         Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
-        // Le panneau recouvre la liste : il absorbe les clics (sinon ils traverseraient jusqu'aux lignes)
+        // The panel covers the list: it swallows clicks (otherwise they would reach the rows)
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; hoverEnabled: true }
 
         ColumnLayout {
             anchors.fill: parent
             spacing: 0
 
-            // ─── En-tête : retour + nom ───
+            // ─── Header: back + name ───
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 52
@@ -70,7 +70,7 @@ Item {
                 RowLayout {
                     anchors { fill: parent; leftMargin: 8; rightMargin: Theme.sideMargin }
                     spacing: 6
-                    IconButton { glyph: "←"; size: 34; tip: qsTr("Retour (Échap)"); onClicked: root.close() }
+                    IconButton { glyph: "←"; size: 34; tip: qsTr("Back (Esc)"); onClicked: root.close() }
                     Text {
                         Layout.fillWidth: true
                         text: root.torrentName
@@ -82,7 +82,7 @@ Item {
                 }
             }
 
-            // ─── Onglets ───
+            // ─── Tabs ───
             SegmentedControl {
                 id: tabs
                 Layout.fillWidth: true
@@ -94,26 +94,26 @@ Item {
                 fill: Theme.window
                 equalWidths: true
                 model: [
-                    { key: 0, label: qsTr("Fichiers") },
-                    { key: 1, label: qsTr("Pairs") },
+                    { key: 0, label: qsTr("Files") },
+                    { key: 1, label: qsTr("Peers") },
                     { key: 2, label: qsTr("Trackers") },
-                    { key: 3, label: qsTr("Infos") }
+                    { key: 3, label: qsTr("Info") }
                 ]
                 current: root.currentTab
                 countFor: root.tabCount
                 onSelected: (key) => root.currentTab = key
             }
 
-            // Filet entre les onglets et le contenu
+            // Rule between the tabs and the content
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.separator }
 
-            // ─── Contenu ───
+            // ─── Content ───
             StackLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 currentIndex: root.currentTab
 
-                // Fichiers
+                // Files
                 ListView {
                     id: filesList
                     clip: true
@@ -140,14 +140,14 @@ Item {
                             anchors { fill: parent; leftMargin: Theme.sideMargin; rightMargin: Theme.sideMargin }
                             spacing: 10
 
-                            // Case « télécharger ce fichier »
+                            // "Download this file" checkbox
                             AbstractButton {
                                 id: box
                                 implicitWidth: 18; implicitHeight: 18
                                 hoverEnabled: true
                                 ToolTip.visible: hovered
                                 ToolTip.delay: 600
-                                ToolTip.text: fr.wanted ? qsTr("Ne pas télécharger ce fichier") : qsTr("Télécharger ce fichier")
+                                ToolTip.text: fr.wanted ? qsTr("Don't download this file") : qsTr("Download this file")
                                 onClicked: transmission.setFileWanted(transmission.detailsId, fr.fileIndex, !fr.wanted)
                                 background: Rectangle {
                                     radius: 4
@@ -211,7 +211,7 @@ Item {
                     }
                 }
 
-                // Pairs
+                // Peers
                 ListView {
                     id: peersList
                     clip: true
@@ -222,7 +222,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         visible: peersList.count === 0
-                        text: qsTr("Aucun pair connecté")
+                        text: qsTr("No connected peers")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSize
                     }
@@ -255,15 +255,15 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 text: pr.client
-                                textFormat: Text.PlainText   // envoyé par le pair lui-même
+                                textFormat: Text.PlainText   // sent by the peer itself
                                 elide: Text.ElideRight
                                 color: Theme.textMuted
                                 font { family: Theme.fontFamily; pixelSize: Theme.fontSmall + 1 }
-                                // Les drapeaux (D, U, E, I…) en infobulle
+                                // Flags (D, U, E, I…) in a tooltip
                                 HoverHandler { id: clientHover }
                                 ToolTip.visible: clientHover.hovered && pr.peerFlags.length > 0
                                 ToolTip.delay: 600
-                                ToolTip.text: qsTr("Drapeaux : %1").arg(pr.peerFlags)
+                                ToolTip.text: qsTr("Flags: %1").arg(pr.peerFlags)
                             }
                             Text {
                                 Layout.preferredWidth: 36
@@ -301,7 +301,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         visible: trackersList.count === 0
-                        text: qsTr("Aucun tracker")
+                        text: qsTr("No trackers")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSize
                     }
@@ -323,18 +323,18 @@ Item {
                         HoverHandler { id: krHover }
                         Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Theme.separator }
 
-                        // Dernière annonce : en cours / jamais faite / échec (message du tracker) / OK
+                        // Last announce: in progress / never done / failed (tracker message) / OK
                         readonly property bool failed: hasAnnounced && !ok
                         function statusText() {
-                            if (announceState === 3) return qsTr("Annonce en cours…")
-                            if (!hasAnnounced) return qsTr("Pas encore annoncé")
-                            if (!ok) return result.length > 0 ? result : qsTr("Échec de l'annonce")
+                            if (announceState === 3) return qsTr("Announcing…")
+                            if (!hasAnnounced) return qsTr("Not announced yet")
+                            if (!ok) return result.length > 0 ? result : qsTr("Announce failed")
                             return qsTr("OK")
                         }
                         function nextText() {
                             const left = next - root.now
                             return next > 0 && left > 0 && announceState !== 3
-                                   ? qsTr("prochaine annonce dans %1").arg(transmission.format.eta(Math.round(left))) : ""
+                                   ? qsTr("next announce in %1").arg(transmission.format.eta(Math.round(left))) : ""
                         }
 
                         ColumnLayout {
@@ -355,13 +355,13 @@ Item {
                                 }
                                 Text {
                                     visible: kr.backup
-                                    text: qsTr("secours")
+                                    text: qsTr("backup")
                                     color: Theme.textFaint
                                     font.pixelSize: Theme.fontSmall
                                 }
                                 Text {
                                     visible: kr.hasAnnounced && kr.ok
-                                    text: qsTr("%1 sources · %2 en cours").arg(kr.seeders < 0 ? "?" : kr.seeders).arg(kr.leechers < 0 ? "?" : kr.leechers)
+                                    text: qsTr("%1 seeders · %2 leechers").arg(kr.seeders < 0 ? "?" : kr.seeders).arg(kr.leechers < 0 ? "?" : kr.leechers)
                                     color: Theme.textMuted
                                     font { family: Theme.monoFamily; pixelSize: Theme.fontSmall }
                                 }
@@ -369,7 +369,7 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 text: kr.statusText() + (kr.nextText().length > 0 ? " · " + kr.nextText() : "")
-                                textFormat: Text.PlainText   // message renvoyé par le tracker
+                                textFormat: Text.PlainText   // message returned by the tracker
                                 wrapMode: Text.WordWrap
                                 maximumLineCount: 2
                                 elide: Text.ElideRight
@@ -380,7 +380,7 @@ Item {
                     }
                 }
 
-                // Infos
+                // Info
                 Flickable {
                     id: infoFlick
                     clip: true
@@ -390,7 +390,7 @@ Item {
 
                     function date(t) { return t > 0 ? new Date(t * 1000).toLocaleString(Qt.locale(), Locale.ShortFormat) : "—" }
 
-                    // Ligne « libellé / valeur » ; la valeur est sélectionnable (hash, dossier…)
+                    // "Label / value" row; the value can be selected (hash, folder…)
                     component KV: RowLayout {
                         property string label
                         property string value
@@ -424,18 +424,18 @@ Item {
                         width: parent.width - 2 * Theme.sideMargin
                         spacing: 9
 
-                        KV { label: qsTr("Dossier");    value: root.d.downloadDir || "" }
-                        KV { label: qsTr("Taille");     value: root.d.totalSize > 0 ? transmission.format.bytes(root.d.totalSize) : "" }
-                        KV { label: qsTr("Reçu");       value: root.d.downloadedEver !== undefined ? transmission.format.bytes(root.d.downloadedEver) : "" }
-                        KV { label: qsTr("Envoyé");     value: root.d.uploadedEver !== undefined ? transmission.format.bytes(root.d.uploadedEver) : "" }
+                        KV { label: qsTr("Folder");    value: root.d.downloadDir || "" }
+                        KV { label: qsTr("Size");     value: root.d.totalSize > 0 ? transmission.format.bytes(root.d.totalSize) : "" }
+                        KV { label: qsTr("Downloaded");       value: root.d.downloadedEver !== undefined ? transmission.format.bytes(root.d.downloadedEver) : "" }
+                        KV { label: qsTr("Uploaded");     value: root.d.uploadedEver !== undefined ? transmission.format.bytes(root.d.uploadedEver) : "" }
                         KV { label: qsTr("Ratio");      value: root.d.uploadRatio === undefined ? "" : root.d.uploadRatio < 0 ? "—" : root.d.uploadRatio.toLocaleString(Qt.locale(), "f", 2) }
-                        KV { label: qsTr("Corrompu");   value: root.d.corruptEver > 0 ? transmission.format.bytes(root.d.corruptEver) : "" }
-                        KV { label: qsTr("Pièces");     value: root.d.pieceCount > 0 ? root.d.pieceCount + " × " + transmission.format.bytesBinary(root.d.pieceSize) : "" }
-                        KV { label: qsTr("Ajouté");     value: root.d.addedDate > 0 ? infoFlick.date(root.d.addedDate) : "" }
-                        KV { label: qsTr("Créé");       value: root.d.dateCreated > 0 ? infoFlick.date(root.d.dateCreated) + (root.d.creator ? " · " + root.d.creator : "") : (root.d.creator || "") }
-                        KV { label: qsTr("Privé");      value: root.d.isPrivate === undefined ? "" : root.d.isPrivate ? qsTr("Oui") : qsTr("Non") }
+                        KV { label: qsTr("Corrupt");   value: root.d.corruptEver > 0 ? transmission.format.bytes(root.d.corruptEver) : "" }
+                        KV { label: qsTr("Pieces");     value: root.d.pieceCount > 0 ? root.d.pieceCount + " × " + transmission.format.bytesBinary(root.d.pieceSize) : "" }
+                        KV { label: qsTr("Added");     value: root.d.addedDate > 0 ? infoFlick.date(root.d.addedDate) : "" }
+                        KV { label: qsTr("Created");       value: root.d.dateCreated > 0 ? infoFlick.date(root.d.dateCreated) + (root.d.creator ? " · " + root.d.creator : "") : (root.d.creator || "") }
+                        KV { label: qsTr("Private");      value: root.d.isPrivate === undefined ? "" : root.d.isPrivate ? qsTr("Yes") : qsTr("No") }
                         KV { label: qsTr("Hash");       value: root.d.hashString || "" }
-                        KV { label: qsTr("Commentaire"); value: root.d.comment || "" }
+                        KV { label: qsTr("Comment"); value: root.d.comment || "" }
                     }
                 }
             }

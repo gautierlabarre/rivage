@@ -11,15 +11,16 @@
 #include <QTcpSocket>
 #include <functional>
 
-// Faux transmission-daemon : un serveur HTTP minimal dans le processus du test (même boucle d'événements que le
-// client). Reproduit la poignée de main X-Transmission-Session-Id (409 tant que le jeton n'est pas le bon) et
-// journalise les requêtes servies ; chaque test peut remplacer la réponse d'une méthode.
+// Fake transmission-daemon: a minimal HTTP server inside the test process (same event loop as the
+// client). Reproduces the X-Transmission-Session-Id handshake (409 until the token is right) and
+// logs the requests served; each test can replace the response of a method.
 class FakeDaemon : public QObject
 {
 public:
     struct Request {
         QString method;
         QJsonObject args;
+        QByteArray authorization;   // "Authorization" header, empty without credentials
     };
     using Handler = std::function<QJsonObject(const QJsonObject &args)>;
 
@@ -34,18 +35,18 @@ public:
     bool listening() const { return m_server.isListening(); }
     quint16 port() const { return m_server.serverPort(); }
 
-    // Contenu de la réponse « torrent-get » de la liste (sans ids)
+    // Content of the list's "torrent-get" response (without ids)
     QJsonArray torrents;
     QJsonObject sessionGet{{"download-dir", "/nonexistent-rivage-test"}, {"start-added-torrents", true},
                            {"download-queue-enabled", true}, {"download-queue-size", 5}};
-    int conflicts = 0;                     // réponses 409 données (jeton absent ou faux)
-    QList<Request> served;                 // requêtes ayant passé la poignée de main, dans l'ordre
-    QHash<QString, Handler> handlers;      // méthode -> réponse complète (« result » + « arguments »)
+    int conflicts = 0;                     // 409 responses given (token missing or wrong)
+    QList<Request> served;                 // requests that passed the handshake, in order
+    QHash<QString, Handler> handlers;      // method -> full response ("result" + "arguments")
 
     static QJsonObject ok(const QJsonObject &arguments = {}) { return {{"result", "success"}, {"arguments", arguments}}; }
     static QJsonObject fail(const QString &reason) { return {{"result", reason}, {"arguments", QJsonObject()}}; }
 
-    // Réponse par défaut, utilisable par un handler qui ne veut remplacer qu'un cas
+    // Default response, usable by a handler that only wants to replace one case
     QJsonObject defaultReply(const QString &method, const QJsonObject &args) const
     {
         if (method == QLatin1String("torrent-get"))
@@ -59,21 +60,21 @@ public:
         return ok();
     }
 
-    // ─── Aides pour les assertions ───
+    // ─── Assertion helpers ───
     int count(const QString &method) const
     {
         int n = 0;
         for (const Request &r : served) n += r.method == method;
         return n;
     }
-    // Index de la première requête de cette méthode (à partir de `from`) satisfaisant `pred`, -1 sinon
+    // Index of the first request of this method (from `from`) matching `pred`, -1 otherwise
     int find(const QString &method, const std::function<bool(const QJsonObject &)> &pred = {}, int from = 0) const
     {
         for (int i = from; i < served.size(); ++i)
             if (served.at(i).method == method && (!pred || pred(served.at(i).args))) return i;
         return -1;
     }
-    // Requêtes d'un torrent précis (« ids » = [id]), par opposition à celles de la liste
+    // Requests for one specific torrent ("ids" = [id]), as opposed to the list's
     static std::function<bool(const QJsonObject &)> forId(int id)
     {
         return [id](const QJsonObject &a) { return a.value("ids").toArray() == QJsonArray{id}; };
@@ -97,11 +98,12 @@ private:
         if (headerEnd < 0) return;
         const QByteArray headers = buf.left(headerEnd);
         int length = 0;
-        QByteArray sid;
+        QByteArray sid, authorization;
         for (const QByteArray &line : headers.split('\n')) {
             const QByteArray l = line.trimmed();
             if (l.toLower().startsWith("content-length:")) length = l.mid(15).trimmed().toInt();
             if (l.toLower().startsWith("x-transmission-session-id:")) sid = l.mid(26).trimmed();
+            if (l.toLower().startsWith("authorization:")) authorization = l.mid(14).trimmed();
         }
         if (buf.size() < headerEnd + 4 + length) return;
         const QByteArray body = buf.mid(headerEnd + 4, length);
@@ -115,7 +117,7 @@ private:
         const QJsonObject req = QJsonDocument::fromJson(body).object();
         const QString method = req.value("method").toString();
         const QJsonObject args = req.value("arguments").toObject();
-        served.append({method, args});
+        served.append({method, args, authorization});
         const QJsonObject reply = handlers.contains(method) ? handlers.value(method)(args) : defaultReply(method, args);
         respond(s, 200, "OK", QJsonDocument(reply).toJson(QJsonDocument::Compact));
     }

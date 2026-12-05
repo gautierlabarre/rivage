@@ -5,6 +5,7 @@
 #include "torrentmodel.h"
 #include "jsonmodel.h"
 #include "ignorerules.h"
+#include "secretstore.h"
 
 #include <QClipboard>
 #include <QDesktopServices>
@@ -26,6 +27,8 @@
 #include <QSettings>
 #include <QUrl>
 
+#include <utility>
+
 TransmissionClient::TransmissionClient(QObject *parent)
     : QObject(parent)
     , m_format(new Formatter(this))
@@ -40,8 +43,6 @@ TransmissionClient::TransmissionClient(QObject *parent)
     m_port = s.value("rpc/port", m_port).toInt();
     m_https = s.value("rpc/https", m_https).toBool();
     m_user = s.value("rpc/username").toString();
-    // Prototype : mot de passe dans le fichier de config. À déplacer vers KWallet.
-    m_pass = s.value("rpc/password").toString();
     m_appliedHost = m_host;
     m_appliedPort = m_port;
     m_appliedHttps = m_https;
@@ -53,10 +54,25 @@ TransmissionClient::TransmissionClient(QObject *parent)
 
     m_timer.setInterval(2000);
     connect(&m_timer, &QTimer::timeout, this, &TransmissionClient::refresh);
-    m_timer.start();
-    QTimer::singleShot(0, this, &TransmissionClient::refresh);
 
-    // Le panneau de détails se rafraîchit moins souvent que la liste : sa requête est bien plus lourde
+    // The password comes from the secret store (or the settings file): nothing is sent to the daemon before it is
+    // known, otherwise the first requests would fail with 401
+    m_secrets = new SecretStore(this);
+    connect(m_secrets, &SecretStore::loaded, this, [this](const QString &password) {
+        if (!m_passwordEdited)
+            m_pass = password;
+        m_passwordLoaded = true;
+        emit configChanged();
+        // Actions requested in the meantime (a magnet link given on the command line…)
+        const auto waiting = std::exchange(m_waitingForPassword, {});
+        for (const auto &request : waiting)
+            request();
+        m_timer.start();
+        refresh();
+    });
+    m_secrets->load();
+
+    // The details panel refreshes less often than the list: its request is much heavier
     m_detailsTimer.setInterval(5000);
     connect(&m_detailsTimer, &QTimer::timeout, this, &TransmissionClient::fetchDetails);
 }
@@ -85,7 +101,7 @@ void TransmissionClient::setHost(const QString &h) { if (h != m_host) { m_host =
 void TransmissionClient::setPort(int p) { if (p != m_port) { m_port = p; m_sessionId.clear(); emit configChanged(); } }
 void TransmissionClient::setHttps(bool on) { if (on != m_https) { m_https = on; m_sessionId.clear(); emit configChanged(); } }
 void TransmissionClient::setUsername(const QString &u) { if (u != m_user) { m_user = u; emit configChanged(); } }
-void TransmissionClient::setPassword(const QString &p) { if (p != m_pass) { m_pass = p; emit configChanged(); } }
+void TransmissionClient::setPassword(const QString &p) { m_passwordEdited = true; if (p != m_pass) { m_pass = p; emit configChanged(); } }
 
 void TransmissionClient::saveSettings()
 {
@@ -94,9 +110,11 @@ void TransmissionClient::saveSettings()
     s.setValue("rpc/port", m_port);
     s.setValue("rpc/https", m_https);
     s.setValue("rpc/username", m_user);
-    s.setValue("rpc/password", m_pass);
-    // La liste affichée appartient à un démon : on ne la vide que si on en vise un autre (pas pour un simple
-    // changement d'identifiants ou un « Enregistrer » sans modification)
+    s.sync();
+    SecretStore::restrictSettingsFile();
+    m_secrets->store(m_pass);
+    // The displayed list belongs to a daemon: it is only cleared when switching to another one (not for a mere
+    // credentials change or a "Save" without changes)
     if (m_host != m_appliedHost || m_port != m_appliedPort || m_https != m_appliedHttps) {
         m_appliedHost = m_host;
         m_appliedPort = m_port;
@@ -134,6 +152,10 @@ QUrl TransmissionClient::rpcUrl() const
 
 void TransmissionClient::call(const QString &method, const QJsonObject &args, Callback cb, ErrorCallback err, int retries)
 {
+    if (!m_passwordLoaded) {
+        m_waitingForPassword.append([=] { call(method, args, cb, err, retries); });
+        return;
+    }
     QNetworkRequest req(rpcUrl());
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     req.setTransferTimeout(8000);
@@ -151,23 +173,23 @@ void TransmissionClient::call(const QString &method, const QJsonObject &args, Ca
         reply->deleteLater();
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 
-        if (status == 409) { // jeton de session expiré ou absent : on le récupère et on réessaie
+        if (status == 409) { // session token expired or missing: fetch it and retry
             m_sessionId = reply->rawHeader("X-Transmission-Session-Id");
             if (retries > 0)
                 call(method, args, cb, err, retries - 1);
             else if (err)
-                err(tr("session refusée par le démon"));
+                err(tr("session refused by the daemon"));
             return;
         }
         if (status == 401) {
             setConnected(false);
-            setError(tr("Identifiants refusés par Transmission"));
-            if (err) err(tr("identifiants refusés"));
+            setError(tr("Transmission rejected the credentials"));
+            if (err) err(tr("credentials rejected"));
             return;
         }
         if (reply->error() != QNetworkReply::NoError) {
             setConnected(false);
-            setError(tr("Impossible de joindre %1:%2 (%3)").arg(m_host).arg(m_port).arg(reply->errorString()));
+            setError(tr("Cannot reach %1:%2 (%3)").arg(m_host).arg(m_port).arg(reply->errorString()));
             if (err) err(reply->errorString());
             return;
         }
@@ -176,9 +198,9 @@ void TransmissionClient::call(const QString &method, const QJsonObject &args, Ca
         setConnected(true);
         const QString result = res.value("result").toString();
         if (result != QLatin1String("success")) {
-            const QString reason = result.isEmpty() ? tr("réponse invalide") : result;
+            const QString reason = result.isEmpty() ? tr("invalid response") : result;
             if (err) err(reason);
-            else emit notify(tr("Erreur : %1").arg(reason));
+            else emit notify(tr("Error: %1").arg(reason));
             return;
         }
         m_reportedErrors.remove(method);
@@ -190,13 +212,15 @@ void TransmissionClient::call(const QString &method, const QJsonObject &args, Ca
 
 void TransmissionClient::retranslate()
 {
-    emit formatChanged();    // tailles, débits, durées
-    emit detailsChanged();   // dates du panneau de détails (format de la langue)
-    refresh();               // espace libre (déjà formaté) et messages d'erreur dans la nouvelle langue
+    emit formatChanged();    // sizes, speeds, durations
+    emit detailsChanged();   // dates in the details panel (language format)
+    refresh();               // free space (already formatted) and error messages in the new language
 }
 
 void TransmissionClient::refresh()
 {
+    if (!m_passwordLoaded)
+        return;   // the first refresh follows the password
     static const QJsonArray fields{
         "id", "name", "status", "percentDone", "rateDownload", "rateUpload", "eta", "sizeWhenDone",
         "uploadRatio", "peersConnected", "error", "errorString", "addedDate",
@@ -234,8 +258,8 @@ void TransmissionClient::refresh()
     }, backgroundError("session-get"));
 
     if (!m_downloadDir.isEmpty()) {
-        // Dossier introuvable côté démon (disque démonté…) : on retire l'indication et on le dit une seule fois
-        const ErrorCallback report = backgroundError("free-space", tr("Espace libre indisponible"));
+        // Folder missing on the daemon side (unmounted disk…): drop the hint and say so only once
+        const ErrorCallback report = backgroundError("free-space", tr("Free space unavailable"));
         call("free-space", {{"path", m_downloadDir}}, [this](const QJsonObject &a) {
             m_freeSpace = formatBytes(a.value("size-bytes").toInteger());
             emit statsChanged();
@@ -249,15 +273,15 @@ void TransmissionClient::refresh()
     }
 }
 
-// Un seul toast par requête de fond en erreur : le suivant n'arrive qu'après un succès (voir call()).
-// Pas de toast si c'est le réseau qui est en cause : le bandeau de connexion s'en charge déjà.
+// A single toast per failing background request: the next one only comes after a success (see call()).
+// No toast when the network is at fault: the connection banner already handles it.
 TransmissionClient::ErrorCallback TransmissionClient::backgroundError(const QString &method, const QString &label)
 {
     return [this, method, label](const QString &reason) {
         if (!m_connected || m_reportedErrors.contains(method)) return;
         m_reportedErrors.insert(method);
-        const QString what = label.isEmpty() ? tr("Erreur Transmission (%1)").arg(method) : label;
-        emit notify(tr("%1 : %2").arg(what, reason));
+        const QString what = label.isEmpty() ? tr("Transmission error (%1)").arg(method) : label;
+        emit notify(tr("%1: %2").arg(what, reason));
     };
 }
 
@@ -276,7 +300,7 @@ void TransmissionClient::saveSessionSettings(bool altEnabled, int altDownKBps, i
         args.insert("download-dir", downloadDir.trimmed());
 
     call("session-set", args, [this](const QJsonObject &) {
-        emit notify(tr("Réglages enregistrés"));
+        emit notify(tr("Settings saved"));
         refresh();
     });
 }
@@ -284,7 +308,7 @@ void TransmissionClient::saveSessionSettings(bool altEnabled, int altDownKBps, i
 void TransmissionClient::setAltSpeed(bool on)
 {
     call("session-set", {{"alt-speed-enabled", on}}, [this, on](const QJsonObject &) {
-        emit notify(on ? tr("Mode lent activé") : tr("Mode lent désactivé"));
+        emit notify(on ? tr("Slow mode on") : tr("Slow mode off"));
         refresh();
     });
 }
@@ -305,30 +329,30 @@ void TransmissionClient::stop(int id) { action("torrent-stop", {id}); }
 void TransmissionClient::startAll() { action("torrent-start", {}); }
 void TransmissionClient::stopAll() { action("torrent-stop", {}); }
 
-// Un .torrent fait quelques centaines de Ko (quelques Mo pour des milliers de fichiers) : au-delà, ce n'est pas un .torrent
+// A .torrent weighs a few hundred kB (a few MB for thousands of files): beyond that, it is not a .torrent
 static constexpr qint64 kMaxTorrentFileSize = 16 * 1024 * 1024;
 
-// Lit un .torrent en vérifiant que c'en est bien un : fichier ordinaire, taille raisonnable, dictionnaire bencodé
-// avec une clé « info ». Le fichier est envoyé tel quel au démon, donc rien d'autre ne doit partir d'ici.
+// Reads a .torrent and checks that it is one: regular file, reasonable size, bencoded dictionary
+// with an "info" key. The file is sent as is to the daemon, so nothing else may leave from here.
 QByteArray TransmissionClient::readTorrentFile(const QString &path, QString *error)
 {
     const QFileInfo info(path);
-    if (path.isEmpty() || !info.isFile()) {   // inexistant, dossier, périphérique, tube…
-        *error = tr("Impossible de lire %1").arg(info.fileName());
+    if (path.isEmpty() || !info.isFile()) {   // missing, folder, device, pipe…
+        *error = tr("Cannot read %1").arg(info.fileName());
         return {};
     }
     if (info.size() > kMaxTorrentFileSize) {
-        *error = tr("%1 n'est pas un .torrent (fichier trop volumineux)").arg(info.fileName());
+        *error = tr("%1 is not a .torrent (file too large)").arg(info.fileName());
         return {};
     }
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) {
-        *error = tr("Impossible de lire %1").arg(info.fileName());
+        *error = tr("Cannot read %1").arg(info.fileName());
         return {};
     }
     const QByteArray data = f.read(kMaxTorrentFileSize + 1);
     if (data.size() > kMaxTorrentFileSize || !data.startsWith('d') || !data.contains("4:info")) {
-        *error = tr("%1 n'est pas un fichier .torrent valide").arg(info.fileName());
+        *error = tr("%1 is not a valid .torrent file").arg(info.fileName());
         return {};
     }
     return data;
@@ -336,7 +360,7 @@ QByteArray TransmissionClient::readTorrentFile(const QString &path, QString *err
 
 void TransmissionClient::snapshotForUndo(int id, std::function<void(TrashUndo)> cb)
 {
-    // Le .torrent d'origine s'il est lisible d'ici (démon local), sinon le lien magnet
+    // The original .torrent if it is readable from here (local daemon), otherwise the magnet link
     call("torrent-get", {{"ids", QJsonArray{id}},
                          {"fields", QJsonArray{"magnetLink", "torrentFile", "downloadDir", "status"}}},
          [this, cb](const QJsonObject &a) {
@@ -356,7 +380,7 @@ void TransmissionClient::snapshotForUndo(int id, std::function<void(TrashUndo)> 
     });
 }
 
-// Mémorise le retrait et propose « Annuler », sauf si on n'a de quoi ni lire le .torrent ni utiliser le magnet
+// Remembers the removal and offers "Undo", unless there is neither a readable .torrent nor a magnet link
 void TransmissionClient::offerUndo(TrashUndo undo, const QString &message)
 {
     if (undo.metainfo.isEmpty() && undo.magnet.isEmpty()) {
@@ -371,11 +395,11 @@ void TransmissionClient::offerUndo(TrashUndo undo, const QString &message)
 
 void TransmissionClient::remove(int id)
 {
-    // Fichiers conservés : l'annulation consiste à ré-ajouter le torrent, ils sont encore là
+    // Files kept: undoing means adding the torrent again, the files are still there
     snapshotForUndo(id, [this, id](TrashUndo undo) {
         call("torrent-remove", {{"ids", QJsonArray{id}}, {"delete-local-data", false}},
              [this, undo](const QJsonObject &) {
-            offerUndo(undo, tr("Torrent retiré (fichiers conservés)"));
+            offerUndo(undo, tr("Torrent removed (files kept)"));
             refresh();
         });
     });
@@ -383,26 +407,26 @@ void TransmissionClient::remove(int id)
 
 void TransmissionClient::removeAndTrash(int id, const QString &downloadDir, const QString &name)
 {
-    // Aucune confirmation côté UI : on ne fait rien tant qu'on n'est pas sûr de la cible.
+    // No confirmation in the UI: do nothing until the target is certain.
     if (!daemonIsLocal()) {
-        emit notify(tr("Corbeille réservée à un démon local : rien n'a été retiré ni supprimé"));
+        emit notify(tr("Trash is only available for a local daemon: nothing was removed or deleted"));
         return;
     }
     const QDir dir(downloadDir);
     const QString cleanName = QDir::cleanPath(name);
     if (downloadDir.isEmpty() || !dir.exists() || cleanName.isEmpty() || cleanName == QLatin1String(".")
         || cleanName.startsWith(QLatin1String("..")) || QDir::isAbsolutePath(cleanName)) {
-        // Cas typique : le démon tourne sur une autre machine ou dans un conteneur
-        emit notify(tr("Dossier introuvable sur ce PC, rien n'a été supprimé : %1").arg(downloadDir));
+        // Typical case: the daemon runs on another machine or in a container
+        emit notify(tr("Folder not found on this computer, nothing was deleted: %1").arg(downloadDir));
         return;
     }
 
-    // Un fichier incomplet est stocké avec le suffixe « .part » par Transmission
+    // Transmission stores an incomplete file with a ".part" suffix
     QString target = dir.filePath(cleanName);
     if (!QFileInfo::exists(target) && QFileInfo::exists(target + QLatin1String(".part")))
         target += QLatin1String(".part");
 
-    // Avant de retirer le torrent, on garde de quoi le ré-ajouter si l'utilisateur annule
+    // Before removing the torrent, keep what is needed to add it again if the user undoes
     snapshotForUndo(id, [this, id, target, downloadDir](TrashUndo undo) {
         undo.target = target;
         undo.downloadDir = downloadDir;
@@ -411,14 +435,14 @@ void TransmissionClient::removeAndTrash(int id, const QString &downloadDir, cons
              [this, undo](const QJsonObject &) mutable {
             QString inTrash;
             if (!QFileInfo::exists(undo.target)) {
-                emit notify(tr("Torrent retiré (aucun fichier à mettre à la corbeille)"));
+                emit notify(tr("Torrent removed (no files to move to trash)"));
             } else if (!QFile::moveToTrash(undo.target, &inTrash)) {
-                emit notify(tr("Torrent retiré, mais impossible de mettre à la corbeille : %1").arg(undo.target));
+                emit notify(tr("Torrent removed, but could not move to trash: %1").arg(undo.target));
             } else if (inTrash.isEmpty()) {
-                emit notify(tr("Torrent retiré, fichiers mis à la corbeille"));
+                emit notify(tr("Torrent removed, files moved to trash"));
             } else {
                 undo.pathInTrash = inTrash;
-                offerUndo(undo, tr("Torrent retiré, fichiers mis à la corbeille"));
+                offerUndo(undo, tr("Torrent removed, files moved to trash"));
             }
             refresh();
         });
@@ -438,23 +462,23 @@ void TransmissionClient::undoTrash()
     const TrashUndo u = m_undo;
     discardUndo();
 
-    // Fichiers mis à la corbeille : on les remet d'abord, le démon les retrouve et les vérifie dès que le torrent est ré-ajouté
+    // Files moved to the trash: put them back first, the daemon finds and verifies them as soon as the torrent is added again
     if (!u.pathInTrash.isEmpty()) {
         if (QFileInfo::exists(u.target)) {
-            emit notify(tr("Annulation impossible : %1 existe déjà").arg(u.target));
+            emit notify(tr("Cannot undo: %1 already exists").arg(u.target));
             return;
         }
         if (!QFileInfo::exists(u.pathInTrash)) {
-            emit notify(tr("Annulation impossible : les fichiers ne sont plus dans la corbeille"));
+            emit notify(tr("Cannot undo: the files are no longer in the trash"));
             return;
         }
         const bool isDir = QFileInfo(u.pathInTrash).isDir();
         const bool moved = isDir ? QDir().rename(u.pathInTrash, u.target) : QFile::rename(u.pathInTrash, u.target);
         if (!moved) {
-            emit notify(tr("Annulation impossible, les fichiers restent dans la corbeille : %1").arg(u.pathInTrash));
+            emit notify(tr("Cannot undo, the files stay in the trash: %1").arg(u.pathInTrash));
             return;
         }
-        // Fiche .trashinfo orpheline (<corbeille>/info/<nom>.trashinfo), sinon elle resterait listée dans la corbeille
+        // Orphan .trashinfo entry (<trash>/info/<name>.trashinfo), otherwise it would stay listed in the trash
         const QFileInfo inTrash(u.pathInTrash);
         const QDir filesDir = inTrash.dir();
         if (filesDir.dirName() == QLatin1String("files"))
@@ -468,7 +492,7 @@ void TransmissionClient::undoTrash()
     else
         args.insert("filename", u.magnet);
     call("torrent-add", args, [this](const QJsonObject &) {
-        emit notify(tr("Suppression annulée"));
+        emit notify(tr("Removal undone"));
         refresh();
     });
 }
@@ -507,15 +531,15 @@ void TransmissionClient::setDetailsTab(int tab)
 {
     if (tab == m_detailsTab) return;
     m_detailsTab = tab;
-    fetchDetails();   // le nouvel onglet ne doit pas attendre le prochain tour de timer
+    fetchDetails();   // the new tab must not wait for the next timer tick
 }
 
-// Une requête par tour, limitée à ce qui est visible : ce qui ne change pas (liste des fichiers, hash, dates…)
-// n'est lu qu'une fois, les pairs seulement sur l'onglet Pairs, l'avancement des fichiers seulement sur l'onglet Fichiers.
+// One request per tick, limited to what is visible: what does not change (file list, hash, dates…)
+// is read once, peers only on the Peers tab, file progress only on the Files tab.
 void TransmissionClient::fetchDetails()
 {
     if (m_detailsId < 0) return;
-    // Toujours : peu coûteux, et utiles quel que soit l'onglet (compteurs des onglets, ratio…)
+    // Always: cheap, and useful whatever the tab (tab counters, ratio…)
     static const QStringList liveKeys{"peersConnected", "downloadedEver", "uploadedEver", "corruptEver", "uploadRatio"};
     static const QStringList staticKeys{"hashString", "comment", "creator", "dateCreated", "addedDate", "downloadDir",
                                         "totalSize", "pieceCount", "pieceSize", "isPrivate"};
@@ -533,9 +557,9 @@ void TransmissionClient::fetchDetails()
 
     call("torrent-get", {{"ids", QJsonArray{id}}, {"fields", fields}},
          [this, id, tab, withStatic](const QJsonObject &a) {
-        if (id != m_detailsId) return;   // l'utilisateur est passé à un autre torrent entre-temps
+        if (id != m_detailsId) return;   // the user switched to another torrent in the meantime
         const QJsonArray torrents = a.value("torrents").toArray();
-        if (torrents.isEmpty()) {        // torrent retiré pendant que le panneau était ouvert
+        if (torrents.isEmpty()) {        // torrent removed while the panel was open
             closeDetails();
             return;
         }
@@ -554,7 +578,7 @@ void TransmissionClient::fetchDetails()
             emit detailsChanged();
         }
 
-        // Fichiers : la liste (nom, taille) lue une fois et les stats (voulu, fait, priorité) sont deux tableaux parallèles
+        // Files: the list (name, size), read once, and the stats (wanted, done, priority) are two parallel arrays
         if (tab == 0) {
             const QJsonArray stats = t.value("fileStats").toArray();
             QJsonArray fl;
@@ -598,24 +622,24 @@ void TransmissionClient::trackNewTorrent(const QJsonObject &added)
 {
     const int id = added.value("id").toInt(-1);
     if (id < 0 || !m_ignoreEnabled || IgnoreRules(m_ignorePatterns).isEmpty()) return;
-    // Magnet : la liste des fichiers n'existe qu'une fois les métadonnées reçues. On laisse 30 min.
+    // Magnet: the file list only exists once the metadata has arrived. Allow 30 min.
     m_ignorePending.insert(id, QDateTime::currentMSecsSinceEpoch() + 30 * 60 * 1000);
     if (!m_ignoreTimer.isActive()) m_ignoreTimer.start();
 
-    // Le torrent tourne déjà : on le bride tout de suite, et on ne cherche les fichiers qu'une fois la limite posée
-    // (sinon le retrait de la limite pourrait partir avant sa pose).
+    // The torrent is already running: throttle it right away, and only look at the files once the limit is set
+    // (otherwise removing the limit could happen before setting it).
     const QString hash = added.value("hashString").toString();
     call("torrent-set", {{"ids", QJsonArray{id}}, {"downloadLimited", true}, {"downloadLimit", 1}},
          [this, id, hash](const QJsonObject &) {
         m_ignoreThrottled.insert(id, hash);
         saveThrottled();
-        // Déjà trié (ou abandonné) pendant que la limite se posait : on la retire aussitôt
+        // Already sorted (or given up) while the limit was being set: remove it right away
         if (!m_ignorePending.contains(id)) releaseThrottle(id);
         else applyIgnoreRules(id);
-    }, [this, id](const QString &) { applyIgnoreRules(id); });   // pas de limite : on trie comme avant
+    }, [this, id](const QString &) { applyIgnoreRules(id); });   // no limit: sort as before
 }
 
-// Les hash à retirer de la limite si Rivage s'arrête avant d'avoir pu le faire
+// Hashes to release from the limit if Rivage quits before it could do it
 void TransmissionClient::saveThrottled()
 {
     QSet<QString> all = m_ignoreStuck;
@@ -631,15 +655,15 @@ void TransmissionClient::releaseThrottle(int id)
     saveThrottled();
     call("torrent-set", {{"ids", QJsonArray{id}}, {"downloadLimited", false}}, {},
          [this, hash](const QString &reason) {
-        // Sans ça le torrent resterait à 1 Ko/s sans que personne ne le sache : on le dit, et on réessaiera à la prochaine session
+        // Otherwise the torrent would stay at 1 kB/s without anyone knowing: say so, and retry next session
         m_ignoreStuck.insert(hash);
         saveThrottled();
-        emit notify(tr("Limite de débit à retirer sur un torrent : %1").arg(reason));
+        emit notify(tr("A torrent still has a speed limit to remove: %1").arg(reason));
     });
 }
 
-// Torrents encore bridés d'une session précédente (Rivage fermé en pleine attente de métadonnées), repérés par hash.
-// Ceux de la session en cours restent gérés par leur id.
+// Torrents still throttled from a previous session (Rivage closed while waiting for metadata), found by hash.
+// Those of the current session are still handled by their id.
 void TransmissionClient::releaseStaleThrottles()
 {
     QSet<QString> stale;
@@ -650,14 +674,14 @@ void TransmissionClient::releaseStaleThrottles()
     for (const QString &h : std::as_const(stale)) {
         call("torrent-set", {{"ids", QJsonArray{h}}, {"downloadLimited", false}},
              [this, h](const QJsonObject &) { m_ignoreStuck.remove(h); saveThrottled(); },
-             [](const QString &) {});   // échec : reste dans la liste, nouvelle tentative à la prochaine session
+             [](const QString &) {});   // failure: stays in the list, retried next session
     }
 }
 
 void TransmissionClient::pollIgnoreRules()
 {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    const auto pending = m_ignorePending;   // copie : applyIgnoreRules modifie la table
+    const auto pending = m_ignorePending;   // copy: applyIgnoreRules modifies the table
     for (auto it = pending.cbegin(); it != pending.cend(); ++it) {
         if (it.value() < now) { m_ignorePending.remove(it.key()); releaseThrottle(it.key()); }
         else applyIgnoreRules(it.key());
@@ -665,7 +689,7 @@ void TransmissionClient::pollIgnoreRules()
     if (m_ignorePending.isEmpty()) m_ignoreTimer.stop();
 }
 
-// Chemins des fichiers d'un torrent, tels que Transmission les donne
+// Paths of a torrent's files, as Transmission gives them
 static QStringList filePaths(const QJsonArray &files)
 {
     QStringList paths;
@@ -681,14 +705,14 @@ void TransmissionClient::applyIgnoreRules(int id)
     call("torrent-get", {{"ids", QJsonArray{id}}, {"fields", QJsonArray{"files"}}}, [this, id](const QJsonObject &a) {
         m_ignoreBusy.remove(id);
         const QJsonArray torrents = a.value("torrents").toArray();
-        if (torrents.isEmpty()) {                                         // retiré entre-temps
+        if (torrents.isEmpty()) {                                         // removed in the meantime
             m_ignorePending.remove(id);
             m_ignoreThrottled.remove(id);
             saveThrottled();
             return;
         }
         const QJsonArray files = torrents.at(0).toObject().value("files").toArray();
-        if (files.isEmpty()) return;                                      // métadonnées pas encore là
+        if (files.isEmpty()) return;                                      // metadata not there yet
         m_ignorePending.remove(id);
 
         const QList<int> unwanted = IgnoreRules(m_ignorePatterns).unwanted(filePaths(files));
@@ -697,34 +721,34 @@ void TransmissionClient::applyIgnoreRules(int id)
         QJsonArray indices;
         for (int i : unwanted) indices.append(i);
         const int n = unwanted.size();
-        // Décochage et retrait de la limite dans la même requête : le torrent n'est jamais libre avant d'être trié
+        // Unchecking and lifting the limit in the same request: the torrent is never free before being sorted
         QJsonObject args{{"ids", QJsonArray{id}}, {"files-unwanted", indices}};
         if (m_ignoreThrottled.contains(id)) args.insert("downloadLimited", false);
         call("torrent-set", args, [this, id, n](const QJsonObject &) {
             m_ignoreThrottled.remove(id);
             saveThrottled();
-            emit notify(tr("%n fichier(s) ignoré(s) à l'ajout", "", n));
+            emit notify(tr("%n file(s) skipped on add", "", n));
             refresh();
         }, [this, id](const QString &reason) {
-            emit notify(tr("Fichiers à ignorer non décochés : %1").arg(reason));
-            releaseThrottle(id);   // au moins ne pas laisser le torrent bridé
+            emit notify(tr("Files to skip were not unchecked: %1").arg(reason));
+            releaseThrottle(id);   // at least do not leave the torrent throttled
         });
-    }, [this, id](const QString &) { m_ignoreBusy.remove(id); });   // échec : le prochain tour réessaie
+    }, [this, id](const QString &) { m_ignoreBusy.remove(id); });   // failure: the next tick retries
 }
 
-// Torrent ajouté en pause (liste de fichiers connue) : on décoche, puis on démarre. Quoi qu'il arrive, on démarre :
-// le tri est un confort, il ne doit jamais laisser un torrent en pause sans le dire.
+// Torrent added paused (file list known): uncheck, then start. Whatever happens, start it:
+// sorting is a convenience, it must never leave a torrent paused without saying so.
 void TransmissionClient::filterThenStart(int id, const QString &name, bool external)
 {
     const auto start = [this, id] {
         call("torrent-start", {{"ids", QJsonArray{id}}}, [this](const QJsonObject &) { refresh(); },
-             [this](const QString &reason) { emit notify(tr("Le torrent reste en pause : %1").arg(reason)); });
+             [this](const QString &reason) { emit notify(tr("The torrent stays paused: %1").arg(reason)); });
     };
-    // Confirmation d'ajout, avec le nombre de fichiers décochés s'il y en a
+    // Add confirmation, with the number of unchecked files if any
     const auto announce = [this, name, external](int ignored) {
-        QString msg = tr("Torrent ajouté : %1").arg(name);
+        QString msg = tr("Torrent added: %1").arg(name);
         if (ignored > 0)
-            msg += tr(" (%n fichier(s) ignoré(s))", "", ignored);
+            msg += tr(" (%n file(s) skipped)", "", ignored);
         emit notify(msg);
         if (external) desktopNotify(msg);
     };
@@ -732,7 +756,7 @@ void TransmissionClient::filterThenStart(int id, const QString &name, bool exter
     call("torrent-get", {{"ids", QJsonArray{id}}, {"fields", QJsonArray{"files"}}},
          [this, id, start, announce](const QJsonObject &a) {
         const QJsonArray torrents = a.value("torrents").toArray();
-        if (torrents.isEmpty()) { announce(0); return; }   // retiré entre-temps
+        if (torrents.isEmpty()) { announce(0); return; }   // removed in the meantime
         const QList<int> unwanted = IgnoreRules(m_ignorePatterns).unwanted(
             filePaths(torrents.at(0).toObject().value("files").toArray()));
         if (unwanted.isEmpty()) { announce(0); start(); return; }
@@ -762,7 +786,7 @@ void TransmissionClient::setQueuePosition(int id, int position)
 void TransmissionClient::reannounce(int id)
 {
     call("torrent-reannounce", {{"ids", QJsonArray{id}}}, [this](const QJsonObject &) {
-        emit notify(tr("Nouveaux pairs demandés aux trackers"));
+        emit notify(tr("Asked trackers for new peers"));
         refresh();
     });
 }
@@ -770,7 +794,7 @@ void TransmissionClient::reannounce(int id)
 void TransmissionClient::verify(int id)
 {
     call("torrent-verify", {{"ids", QJsonArray{id}}}, [this](const QJsonObject &) {
-        emit notify(tr("Vérification des données lancée"));
+        emit notify(tr("Data verification started"));
         refresh();
     });
 }
@@ -783,18 +807,18 @@ void TransmissionClient::copyMagnet(int id)
         const QString link = torrents.isEmpty() ? QString()
                            : torrents.at(0).toObject().value("magnetLink").toString();
         if (link.isEmpty()) {
-            emit notify(tr("Lien magnet indisponible"));
+            emit notify(tr("Magnet link unavailable"));
             return;
         }
         QGuiApplication::clipboard()->setText(link);
-        emit notify(tr("Lien magnet copié"));
+        emit notify(tr("Magnet link copied"));
     });
 }
 
 void TransmissionClient::addTorrent(QJsonObject args, bool filesKnown, bool external)
 {
-    // Pas de mise en pause si le démon n'a de toute façon pas l'habitude de démarrer les torrents ajoutés
-    // (ou si on ne sait pas encore) : on ne passerait pas outre son réglage
+    // No pausing if the daemon does not start added torrents anyway
+    // (or if we do not know yet): we would not override its setting
     const bool filterFirst = filesKnown && m_ignoreEnabled && m_sessionKnown && m_startAdded
                              && !IgnoreRules(m_ignorePatterns).isEmpty();
     if (filterFirst)
@@ -802,16 +826,16 @@ void TransmissionClient::addTorrent(QJsonObject args, bool filesKnown, bool exte
 
     call("torrent-add", args, [this, filterFirst, external](const QJsonObject &a) {
         if (a.contains("torrent-duplicate")) {
-            const QString msg = tr("Ce torrent est déjà dans la liste");
+            const QString msg = tr("This torrent is already in the list");
             emit notify(msg);
             if (external) desktopNotify(msg);
         } else {
             const QJsonObject added = a.value("torrent-added").toObject();
             if (filterFirst) {
-                // Un seul message : « ajouté » + nombre de fichiers ignorés (sinon le second écraserait le premier)
+                // A single message: "added" + number of skipped files (otherwise the second would overwrite the first)
                 filterThenStart(added.value("id").toInt(-1), added.value("name").toString(), external);
             } else {
-                const QString msg = tr("Torrent ajouté : %1").arg(added.value("name").toString());
+                const QString msg = tr("Torrent added: %1").arg(added.value("name").toString());
                 emit notify(msg);
                 if (external) desktopNotify(msg);
                 trackNewTorrent(added);
@@ -821,8 +845,8 @@ void TransmissionClient::addTorrent(QJsonObject args, bool filesKnown, bool exte
     });
 }
 
-// Notification du bureau, seulement si la fenêtre n'est pas active : Wayland refuse souvent de lui donner le focus
-// après un ajout venu du navigateur, et le toast de 2,6 s passerait alors inaperçu.
+// Desktop notification, only if the window is not active: Wayland often refuses to give it focus
+// after an add coming from the browser, and the 2.6 s toast would then go unnoticed.
 void TransmissionClient::desktopNotify(const QString &message)
 {
 #ifdef HAVE_QTDBUS
@@ -831,8 +855,8 @@ void TransmissionClient::desktopNotify(const QString &message)
     QDBusMessage msg = QDBusMessage::createMethodCall(
         "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
         "org.freedesktop.Notifications", "Notify");
-    msg << QStringLiteral("Rivage") << uint(0) << QStringLiteral("rivage") << QStringLiteral("Rivage") << message
-        << QStringList() << QVariantMap{{QStringLiteral("desktop-entry"), QStringLiteral("rivage")}} << 5000;
+    msg << QStringLiteral("Rivage") << uint(0) << QStringLiteral(RIVAGE_APP_ID) << QStringLiteral("Rivage") << message
+        << QStringList() << QVariantMap{{QStringLiteral("desktop-entry"), QStringLiteral(RIVAGE_APP_ID)}} << 5000;
     QDBusConnection::sessionBus().asyncCall(msg);
 #else
     Q_UNUSED(message)
@@ -855,7 +879,7 @@ void TransmissionClient::addTorrentFile(const QUrl &fileUrl, bool external)
         if (external) desktopNotify(error);
         return;
     }
-    // Le fichier est envoyé en base64 : marche aussi quand le démon est sur une autre machine.
+    // The file is sent as base64: also works when the daemon is on another machine.
     addTorrent({{"metainfo", QString::fromLatin1(data.toBase64())}}, true, external);
 }
 
@@ -863,21 +887,21 @@ void TransmissionClient::openFolder(const QString &downloadDir, const QString &n
 {
     const QDir dir(downloadDir);
     if (downloadDir.isEmpty() || !dir.exists()) {
-        // Cas typique : le démon tourne sur une autre machine ou dans un conteneur
-        emit notify(tr("Dossier introuvable sur ce PC : %1").arg(downloadDir));
+        // Typical case: the daemon runs on another machine or in a container
+        emit notify(tr("Folder not found on this computer: %1").arg(downloadDir));
         return;
     }
 
     const QFileInfo item(dir.filePath(name));
 
-    // Torrent multi-fichiers : c'est un dossier, on l'ouvre directement
+    // Multi-file torrent: it is a folder, open it directly
     if (item.isDir()) {
         QDesktopServices::openUrl(QUrl::fromLocalFile(item.absoluteFilePath()));
         return;
     }
 
 #ifdef HAVE_QTDBUS
-    // Fichier unique : on ouvre le dossier parent en sélectionnant le fichier (Dolphin & co)
+    // Single file: open the parent folder with the file selected (Dolphin & co)
     if (item.exists()) {
         QDBusMessage msg = QDBusMessage::createMethodCall(
             "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1",
@@ -908,21 +932,21 @@ static QString scaleBytes(qint64 b, double base, const QString (&units)[5])
     return QStringLiteral("%1 %2").arg(QLocale().toString(v, 'f', i == 0 ? 0 : 1), units[i]);
 }
 
-// Comme Transmission : 1 ko = 1000 octets (le démon l'annonce dans session-get : size-bytes et speed-bytes = 1000),
-// ce qui donne les mêmes chiffres que les autres clients et que les limites de vitesse qu'on lui envoie en ko/s.
+// Like Transmission: 1 kB = 1000 bytes (the daemon says so in session-get: size-bytes and speed-bytes = 1000),
+// which gives the same figures as other clients and as the speed limits we send it in kB/s.
 QString TransmissionClient::formatBytes(qint64 b)
 {
-    // Pas de cache : la langue peut changer en cours de route
-    const QString units[5] = {tr("o", "unité"), tr("ko", "unité"), tr("Mo", "unité"), tr("Go", "unité"),
-                              tr("To", "unité")};
+    // No cache: the language can change at runtime
+    const QString units[5] = {tr("B", "unit"), tr("kB", "unit"), tr("MB", "unit"), tr("GB", "unit"),
+                              tr("TB", "unit")};
     return scaleBytes(b, 1000.0, units);
 }
 
-// Tailles de pièces : des puissances de deux, que Transmission affiche en Kio/Mio (memory-bytes = 1024)
+// Piece sizes: powers of two, which Transmission shows in KiB/MiB (memory-bytes = 1024)
 QString TransmissionClient::formatBytesBinary(qint64 b)
 {
-    const QString units[5] = {tr("o", "unité"), tr("Kio", "unité"), tr("Mio", "unité"), tr("Gio", "unité"),
-                              tr("Tio", "unité")};
+    const QString units[5] = {tr("B", "unit"), tr("KiB", "unit"), tr("MiB", "unit"), tr("GiB", "unit"),
+                              tr("TiB", "unit")};
     return scaleBytes(b, 1024.0, units);
 }
 
@@ -942,5 +966,5 @@ QString TransmissionClient::formatEta(qint64 s)
     if (s < 60) return tr("%1 s").arg(s);
     if (s < 3600) return tr("%1 min").arg(s / 60);
     if (s < 86400) return tr("%1 h %2").arg(s / 3600).arg((s % 3600) / 60, 2, 10, QChar('0'));
-    return tr("%1 j").arg(s / 86400);
+    return tr("%1 d").arg(s / 86400);
 }

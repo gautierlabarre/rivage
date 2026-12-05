@@ -49,10 +49,10 @@ QVariant TorrentModel::data(const QModelIndex &index, int role) const
     case NameRole: return t.value("name").toString();
     case StatusRole: return t.value("status").toInt();
     case ProgressRole: {
-        // Pendant la récupération des métadonnées d'un magnet, percentDone reste à 0
+        // While a magnet's metadata is being fetched, percentDone stays at 0
         const double metadata = t.value("metadataPercentComplete").toDouble(1.0);
         if (metadata < 1.0) return metadata;
-        // Pendant une vérification, percentDone reste celui d'avant : l'avancement est dans recheckProgress
+        // During a verification, percentDone keeps its previous value: the progress is in recheckProgress
         if (t.value("status").toInt() == Check && t.contains("recheckProgress"))
             return t.value("recheckProgress").toDouble();
         return t.value("percentDone").toDouble();

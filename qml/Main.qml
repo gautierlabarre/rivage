@@ -17,7 +17,7 @@ ApplicationWindow {
     color: Theme.window
     font.family: Theme.fontFamily
 
-    // Dernier torrent ouvert par double-clic (mis en évidence dans la liste)
+    // Last torrent opened by double-click (highlighted in the list)
     property int lastOpenedId: -1
 
     TorrentFilter {
@@ -30,12 +30,12 @@ ApplicationWindow {
     Shortcut { sequence: StandardKey.Find; onActivated: search.forceActiveFocus() }
     Shortcut { sequence: "Ctrl+,"; onActivated: settingsDialog.open() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
-    // Échap referme le panneau de détails
+    // Esc closes the details panel
     Shortcut { sequence: "Escape"; enabled: transmission.detailsId >= 0; onActivated: detailsPanel.close() }
-    // Ctrl+Z annule la dernière mise à la corbeille (proposé quelques secondes dans le toast)
+    // Ctrl+Z undoes the last removal (offered for a few seconds in the toast)
     Shortcut { sequence: StandardKey.Undo; enabled: transmission.undoAvailable; onActivated: transmission.undoTrash() }
 
-    // Historique du débit de réception pour la courbe (1 point / seconde)
+    // Download speed history for the graph (1 point / second)
     property var speedHistory: new Array(90).fill(0)
     Timer {
         interval: 1000; running: true; repeat: true
@@ -46,7 +46,7 @@ ApplicationWindow {
         }
     }
 
-    // Retour sur « Tous » si le dernier torrent en erreur disparaît
+    // Back to "All" if the last torrent in error disappears
     Connections {
         target: transmission.model
         function onCountChanged() {
@@ -55,7 +55,7 @@ ApplicationWindow {
         }
     }
 
-    // Nombre de torrents dans l'état d'un filtre
+    // Number of torrents in the state of a filter
     function countFor(key) {
         const m = transmission.model
         switch (key) {
@@ -68,10 +68,10 @@ ApplicationWindow {
         }
     }
 
-    // Vitesse découpée en valeur + unité pour l'affichage en grand
+    // Speed split into value + unit for the large display
     function speedParts(bps) {
         const s = transmission.format.speed(bps)
-        if (bps <= 0) return { value: "0", unit: qsTr("ko/s") }
+        if (bps <= 0) return { value: "0", unit: qsTr("kB/s") }
         const i = s.indexOf(" ")
         return { value: s.substring(0, i), unit: s.substring(i + 1) }
     }
@@ -81,7 +81,7 @@ ApplicationWindow {
         anchors.fill: parent
         spacing: 0
 
-        // ─── En-tête : débit + boutons, avec la courbe en arrière-plan (bord à bord) ───
+        // ─── Header: speed + buttons, with the graph in the background (edge to edge) ───
         Item {
             id: hero
             Layout.fillWidth: true
@@ -89,7 +89,7 @@ ApplicationWindow {
 
             Sparkline {
                 anchors.fill: parent
-                topInset: 34          // la courbe reste sous « RÉCEPTION » ; le texte passe devant
+                topInset: 34          // the graph stays under "DOWNLOAD"; the text is drawn in front
                 fillAlpha: 0.30
                 lineAlpha: 0.9
                 values: win.speedHistory
@@ -111,7 +111,7 @@ ApplicationWindow {
             Column {
                 spacing: 0
                 Text {
-                    text: qsTr("Réception")
+                    text: qsTr("Download")
                     color: Theme.textFaint
                     font { pixelSize: Theme.fontSmall - 1; letterSpacing: 1.2; capitalization: Font.AllUppercase }
                 }
@@ -134,23 +134,23 @@ ApplicationWindow {
 
             Item { Layout.fillWidth: true }
 
-            IconButton { glyph: "▶"; tip: qsTr("Tout reprendre"); onClicked: transmission.startAll() }
-            IconButton { glyph: "❚❚"; tip: qsTr("Tout mettre en pause"); onClicked: transmission.stopAll() }
+            IconButton { glyph: "▶"; tip: qsTr("Resume all"); onClicked: transmission.startAll() }
+            IconButton { glyph: "❚❚"; tip: qsTr("Pause all"); onClicked: transmission.stopAll() }
             IconButton {
                 glyph: "🐢"
                 enabled: transmission.connected
                 active: transmission.altSpeedEnabled
                 tip: transmission.altSpeedEnabled
-                     ? qsTr("Mode lent activé (%1 ko/s en réception, %2 ko/s en envoi) — cliquer pour désactiver").arg(transmission.altSpeedDown).arg(transmission.altSpeedUp)
-                     : qsTr("Activer le mode lent")
+                     ? qsTr("Slow mode on (%1 kB/s down, %2 kB/s up) — click to turn off").arg(transmission.altSpeedDown).arg(transmission.altSpeedUp)
+                     : qsTr("Turn on slow mode")
                 onClicked: transmission.setAltSpeed(!transmission.altSpeedEnabled)
             }
-            IconButton { glyph: "⚙"; tip: qsTr("Réglages (Ctrl+,)"); onClicked: settingsDialog.open() }
+            IconButton { glyph: "⚙"; tip: qsTr("Settings (Ctrl+,)"); onClicked: settingsDialog.open() }
 
             Button {
                 id: addButton
                 Layout.leftMargin: 4
-                text: qsTr("+  Ajouter")
+                text: qsTr("+  Add")
                 onClicked: addDialog.open()
                 hoverEnabled: true
                 contentItem: Text { text: addButton.text; color: Theme.accentText; font { pixelSize: Theme.fontSize; weight: Font.DemiBold } horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
@@ -158,7 +158,7 @@ ApplicationWindow {
             }
         }
 
-        // Envoi, nombre de torrents, espace libre
+        // Upload, number of torrents, free space
         RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: 18
@@ -171,14 +171,14 @@ ApplicationWindow {
             }
             Info { text: "↑ " + transmission.format.speed(transmission.uploadSpeed); color: transmission.uploadSpeed > 0 ? Theme.seed : Theme.textFaint }
             Info { text: qsTr("%n torrent(s)", "", transmission.model.count) }
-            Info { visible: transmission.freeSpace.length > 0; text: qsTr("%1 libres").arg(transmission.freeSpace); Layout.fillWidth: true }
+            Info { visible: transmission.freeSpace.length > 0; text: qsTr("%1 free").arg(transmission.freeSpace); Layout.fillWidth: true }
             Item { Layout.fillWidth: true; visible: transmission.freeSpace.length === 0 }
         }
 
             }
         }
 
-        // Bandeau d'erreur de connexion
+        // Connection error banner
         Rectangle {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.sideMargin
@@ -193,7 +193,7 @@ ApplicationWindow {
                 anchors { fill: parent; leftMargin: 12; rightMargin: 6 }
                 Text { Layout.fillWidth: true; text: transmission.lastError; textFormat: Text.PlainText; color: Theme.error; elide: Text.ElideRight; font.pixelSize: Theme.fontSmall + 1 }
                 Button {
-                    text: qsTr("Réglages")
+                    text: qsTr("Settings")
                     onClicked: settingsDialog.open()
                     contentItem: Text { text: parent.text; color: Theme.error; font { pixelSize: Theme.fontSmall + 1; underline: true } }
                     background: Item {}
@@ -201,7 +201,7 @@ ApplicationWindow {
             }
         }
 
-        // Recherche (même hauteur que le sélecteur)
+        // Search (same height as the selector)
         TextField {
             id: search
             Layout.fillWidth: true
@@ -209,7 +209,7 @@ ApplicationWindow {
             Layout.rightMargin: Theme.sideMargin
             Layout.topMargin: 16
             Layout.preferredHeight: Theme.controlHeight
-            placeholderText: qsTr("Rechercher…")
+            placeholderText: qsTr("Search…")
             placeholderTextColor: Theme.textFaint
             color: Theme.text
             font.pixelSize: Theme.fontSize
@@ -238,7 +238,7 @@ ApplicationWindow {
             }
         }
 
-        // Filtres
+        // Filters
         SegmentedControl {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.sideMargin
@@ -246,19 +246,19 @@ ApplicationWindow {
             Layout.topMargin: 12
             Layout.preferredHeight: Theme.controlHeight
             model: [
-                { key: "all",         label: qsTr("Tous") },
-                { key: "downloading", label: qsTr("En cours") },
-                { key: "seeding",     label: qsTr("Partage") },
-                { key: "paused",      label: qsTr("Pause") },
-                // « Erreurs » n'apparaît que s'il y en a
-                { key: "error",       label: qsTr("Erreurs"), danger: true, hidden: transmission.model.errorCount === 0 }
+                { key: "all",         label: qsTr("All") },
+                { key: "downloading", label: qsTr("Downloading") },
+                { key: "seeding",     label: qsTr("Seeding") },
+                { key: "paused",      label: qsTr("Paused") },
+                // "Errors" only shows up when there are some
+                { key: "error",       label: qsTr("Errors"), danger: true, hidden: transmission.model.errorCount === 0 }
             ]
             current: filter.category
             countFor: win.countFor
             onSelected: (key) => filter.category = key
         }
 
-        // Liste (fond « View », pleine largeur)
+        // List ("View" background, full width)
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -273,13 +273,13 @@ ApplicationWindow {
                 model: filter
                 boundsBehavior: Flickable.StopAtBounds
 
-                // Réorganisation de la file (voir TorrentDelegate) : désactivée pendant une recherche,
-                // l'ordre affiché ne serait alors pas celui de la file
+                // Queue reordering (see TorrentDelegate): disabled during a search,
+                // since the displayed order would then not be the queue order
                 property int dragFrom: -1
                 property int dropIndex: -1
                 readonly property bool canReorder: search.text.length === 0 && transmission.connected
-                // Pendant le glissement, tous les délégués restent instanciés : celui qu'on tire ne doit pas
-                // être détruit quand le défilement automatique l'éloigne de la zone visible
+                // While dragging, every delegate stays instantiated: the one being dragged must not
+                // be destroyed when auto-scrolling moves it out of the visible area
                 cacheBuffer: dragFrom >= 0 ? contentHeight : 0
                 ScrollBar.vertical: ScrollBar {
                     id: vbar
@@ -303,7 +303,7 @@ ApplicationWindow {
                 add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200 } }
                 displaced: Transition { NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic } }
 
-                // État vide
+                // Empty state
                 Column {
                     anchors.centerIn: parent
                     visible: list.count === 0
@@ -316,9 +316,9 @@ ApplicationWindow {
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: !transmission.connected ? qsTr("Pas connecté à Transmission")
-                              : transmission.model.count === 0 ? qsTr("Aucun torrent — glisse un fichier .torrent ici")
-                              : qsTr("Rien dans ce filtre")
+                        text: !transmission.connected ? qsTr("Not connected to Transmission")
+                              : transmission.model.count === 0 ? qsTr("No torrents — drop a .torrent file here")
+                              : qsTr("Nothing in this filter")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSize
                     }
@@ -327,12 +327,12 @@ ApplicationWindow {
         }
     }
 
-    // Glisser-déposer : fichiers .torrent (depuis Dolphin, le navigateur…) ou liens magnet
+    // Drag and drop: .torrent files (from Dolphin, the browser…) or magnet links
     DropArea {
         anchors.fill: parent
         onDropped: (drop) => {
             drop.accept(Qt.CopyAction)
-            // Dolphin & co. fournissent des URLs ; certaines sources ne donnent que du texte
+            // Dolphin & co. provide URLs; some sources only provide text
             const items = drop.hasUrls ? Array.from(drop.urls)
                         : drop.hasText ? drop.text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0)
                         : []
@@ -347,7 +347,7 @@ ApplicationWindow {
                 }
             }
             if (added === 0)
-                toast.show(qsTr("Rien à ajouter : dépose un fichier .torrent ou un lien magnet"))
+                toast.show(qsTr("Nothing to add: drop a .torrent file or a magnet link"))
         }
         Rectangle {
             anchors { fill: parent; margins: 10 }
@@ -355,11 +355,11 @@ ApplicationWindow {
             radius: Theme.radius
             color: Qt.alpha(Theme.accent, 0.08)
             border { color: Theme.accent; width: 2 }
-            Text { anchors.centerIn: parent; text: qsTr("Dépose pour ajouter"); color: Theme.accent; font.pixelSize: 18 }
+            Text { anchors.centerIn: parent; text: qsTr("Drop to add"); color: Theme.accent; font.pixelSize: 18 }
         }
     }
 
-    // Détails : recouvre la liste, l'en-tête (débit) reste visible
+    // Details: covers the list, the header (speed) stays visible
     DetailsPanel {
         id: detailsPanel
         y: hero.height
@@ -370,15 +370,15 @@ ApplicationWindow {
     AddDialog { id: addDialog }
     SettingsDialog { id: settingsDialog }
 
-    // Notifications discrètes en bas ; avec un bouton « Annuler » après un retrait
+    // Unobtrusive notifications at the bottom; with an "Undo" button after a removal
     Rectangle {
         id: toast
         property alias text: toastText.text
         property bool undoMode: false
-        property var pending: []   // messages arrivés pendant qu'« Annuler » est affiché : ils passent ensuite
+        property var pending: []   // messages that arrive while "Undo" is shown: they go next
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 20 }
-        // La largeur du message, sans dépasser la fenêtre : un nom de torrent peut être très long, il est alors tronqué.
-        // Mesurée à part : l'implicitWidth d'un Text qui élide suit sa largeur déjà tronquée et le toast resterait trop étroit.
+        // Message width, without overflowing the window: a torrent name can be very long, it is then elided.
+        // Measured separately: the implicitWidth of an eliding Text follows its already elided width and the toast would stay too narrow.
         TextMetrics { id: toastMetrics; font: toastText.font; text: toastText.text }
         width: Math.min(toastMetrics.advanceWidth + (undoMode ? undoButton.implicitWidth + toastRow.spacing : 0) + 34,
                         win.width - 24)
@@ -387,7 +387,7 @@ ApplicationWindow {
         color: Theme.surfaceHover
         border.color: Theme.border
         opacity: 0
-        visible: opacity > 0   // masqué = ni visible ni cliquable
+        visible: opacity > 0   // hidden = neither visible nor clickable
 
         RowLayout {
             id: toastRow
@@ -396,7 +396,7 @@ ApplicationWindow {
             Text {
                 id: toastText
                 Layout.fillWidth: true
-                textFormat: Text.PlainText   // contient des noms de torrents
+                textFormat: Text.PlainText   // contains torrent names
                 elide: Text.ElideRight
                 color: Theme.text
                 font.pixelSize: Theme.fontSize
@@ -405,7 +405,7 @@ ApplicationWindow {
                 id: undoButton
                 visible: toast.undoMode
                 hoverEnabled: true
-                text: qsTr("Annuler")
+                text: qsTr("Undo")
                 onClicked: transmission.undoTrash()
                 contentItem: Text {
                     text: undoButton.text
@@ -420,8 +420,8 @@ ApplicationWindow {
 
         function present(msg, withUndo) { undoMode = withUndo; text = msg; opacity = 1; toastTimer.restart() }
         function show(msg) {
-            // Tant qu'une annulation est proposée on ne l'écrase pas (le bouton disparaîtrait alors que Ctrl+Z marche
-            // encore) : le message attend son tour
+            // While an undo is offered it is not overwritten (the button would vanish while Ctrl+Z still works):
+            // the message waits for its turn
             if (undoMode && transmission.undoAvailable) {
                 if (pending.length < 3) pending = pending.concat([msg])
                 return
@@ -429,7 +429,7 @@ ApplicationWindow {
             present(msg, false)
         }
         function showUndo(msg) { present(msg, true) }
-        // Fin d'un toast : le message suivant en attente, sinon on masque
+        // End of a toast: the next pending message, otherwise hide
         function next() {
             if (pending.length > 0) {
                 const msg = pending[0]
@@ -441,7 +441,7 @@ ApplicationWindow {
         }
     }
 
-    // L'annulation n'est proposée que 8 secondes (le toast et Ctrl+Z disparaissent ensemble)
+    // Undo is only offered for 8 seconds (the toast and Ctrl+Z go away together)
     Timer { id: undoExpiry; interval: 8000; onTriggered: transmission.discardUndo() }
 
     Connections {
@@ -449,7 +449,7 @@ ApplicationWindow {
         function onNotify(message) { toast.show(message) }
         function onUndoOffered(message) { toast.showUndo(message); undoExpiry.restart() }
         function onUndoAvailableChanged() {
-            // Annulé ou expiré : plus de bouton ; on passe au message en attente, ou on masque le toast
+            // Undone or expired: no more button; show the pending message, or hide the toast
             if (!transmission.undoAvailable) {
                 undoExpiry.stop()
                 if (toast.undoMode) toast.next()

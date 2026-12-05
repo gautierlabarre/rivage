@@ -10,12 +10,12 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.plasma5support as P5Support
 
-// Widget Rivage : débit de réception, courbe, envoi, pause/reprise globales.
-// Parle directement au RPC de Transmission (même protocole que l'application Rivage).
+// Rivage widget: download speed, graph, upload, global pause/resume.
+// Talks directly to the Transmission RPC (same protocol as the Rivage application).
 PlasmoidItem {
     id: root
 
-    // ─── Réglages (voir config/main.xml) ───
+    // ─── Settings (see config/main.xml) ───
     readonly property string host: Plasmoid.configuration.host
     readonly property int port: Plasmoid.configuration.port
     readonly property bool https: Plasmoid.configuration.https
@@ -23,7 +23,7 @@ PlasmoidItem {
     readonly property string password: Plasmoid.configuration.password
     readonly property int pollSeconds: Math.max(1, Plasmoid.configuration.pollSeconds)
 
-    // ─── État ───
+    // ─── State ───
     property real downSpeed: 0
     property real upSpeed: 0
     property int activeCount: 0
@@ -34,13 +34,13 @@ PlasmoidItem {
     property string sessionId: ""
     property var history: new Array(60).fill(0)
 
-    // Au moins un torrent actif (téléchargement ou partage) : l'action utile est « pause »
+    // At least one active torrent (downloading or seeding): the useful action is "pause"
     readonly property bool canPause: activeCount > 0
 
     readonly property bool inPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
                                     || Plasmoid.formFactor === PlasmaCore.Types.Vertical
 
-    // 1000 comme Transmission et l'application Rivage (kB/MB/GB, ko/Mo/Go en français)
+    // 1000 like Transmission and the Rivage application (kB/MB/GB, ko/Mo/Go in French)
     function fmt(bps) {
         const units = [i18nc("unit", "B"), i18nc("unit", "kB"), i18nc("unit", "MB"), i18nc("unit", "GB"), i18nc("unit", "TB")]
         if (!(bps > 0)) return { value: "0", unit: units[1] + "/s" }
@@ -51,7 +51,7 @@ PlasmoidItem {
     readonly property var down: fmt(downSpeed)
     readonly property var up: fmt(upSpeed)
 
-    // ─── RPC Transmission (poignée de main X-Transmission-Session-Id) ───
+    // ─── Transmission RPC (X-Transmission-Session-Id handshake) ───
     function rpc(method, args, callback, isRetry) {
         const xhr = new XMLHttpRequest()
         xhr.open("POST", (https ? "https://" : "http://") + host + ":" + port + "/transmission/rpc")
@@ -63,9 +63,9 @@ PlasmoidItem {
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
             if (xhr.status === 409 && !isRetry) {
-                // Qt n'expose pas les en-têtes d'une réponse 409 : on lit l'identifiant de session
-                // dans l'en-tête s'il est là, sinon dans la page d'erreur de Transmission
-                // (« <code>X-Transmission-Session-Id: … </code> »).
+                // Qt does not expose the headers of a 409 response: the session id is read
+                // from the header when present, otherwise from Transmission's error page
+                // ("<code>X-Transmission-Session-Id: … </code>").
                 let sid = xhr.getResponseHeader("X-Transmission-Session-Id") || ""
                 if (sid.length === 0) {
                     const m = /X-Transmission-Session-Id:\s*([^<\s]+)/i.exec(xhr.responseText || "")
@@ -85,7 +85,7 @@ PlasmoidItem {
                 if (res && callback) callback(res.arguments || {})
             } else {
                 connected = false
-                // Nombres passés en texte : i18n les formaterait (« 9 091 »)
+                // Numbers passed as text: i18n would format them ("9,091")
                 errorText = xhr.status === 401 ? i18n("Credentials rejected")
                           : xhr.status === 0   ? i18n("Daemon unreachable (%1:%2)", host, String(port))
                           : i18n("HTTP error %1", String(xhr.status))
@@ -116,7 +116,7 @@ PlasmoidItem {
     function resumeAll() { rpc("torrent-start", {}, refresh) }
     function pauseAll()  { rpc("torrent-stop", {}, refresh) }
 
-    // ─── Ouvrir l'application Rivage (ou la ramener au premier plan si elle tourne déjà) ───
+    // ─── Open the Rivage application (or bring it to the front if it is already running) ───
     P5Support.DataSource {
         id: launcher
         engine: "executable"
@@ -135,14 +135,14 @@ PlasmoidItem {
         triggeredOnStart: true
         onTriggered: root.refresh()
     }
-    // Nouveau réglage : repartir d'une session propre
+    // New setting: start again from a clean session
     onHostChanged: { sessionId = ""; refresh() }
     onPortChanged: { sessionId = ""; refresh() }
     onHttpsChanged: { sessionId = ""; refresh() }
     onUsernameChanged: refresh()
     onPasswordChanged: refresh()
 
-    // ─── Intégration Plasma ───
+    // ─── Plasma integration ───
     Plasmoid.icon: "folder-download"
     preferredRepresentation: inPanel ? compactRepresentation : fullRepresentation
     toolTipMainText: "Rivage"
@@ -168,7 +168,7 @@ PlasmoidItem {
         }
     ]
 
-    // Dans un panneau : icône + débit, un clic ouvre la fenêtre complète
+    // In a panel: icon + speed, a click opens the full window
     compactRepresentation: MouseArea {
         id: compact
         hoverEnabled: true
@@ -193,7 +193,7 @@ PlasmoidItem {
         }
     }
 
-    // Sur le bureau (ou déplié depuis le panneau)
+    // On the desktop (or expanded from the panel)
     fullRepresentation: Item {
         id: full
         Layout.minimumWidth: Kirigami.Units.gridUnit * 14
@@ -201,7 +201,7 @@ PlasmoidItem {
         Layout.preferredWidth: Kirigami.Units.gridUnit * 20
         Layout.preferredHeight: Kirigami.Units.gridUnit * 11
 
-        // Un clic sur le fond (hors boutons) ouvre l'application
+        // A click on the background (outside the buttons) opens the application
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
@@ -247,7 +247,7 @@ PlasmoidItem {
 
                 Item { Layout.fillWidth: true }
 
-                // Un seul bouton, celui qui sert : pause si quelque chose est actif, reprise sinon
+                // A single button, the useful one: pause if anything is active, resume otherwise
                 PlasmaComponents3.ToolButton {
                     visible: root.connected && root.totalCount > 0
                     icon.name: root.canPause ? "media-playback-pause" : "media-playback-start"
@@ -257,7 +257,7 @@ PlasmoidItem {
                 }
             }
 
-            // Envoi + compteurs, ou message d'erreur
+            // Upload + counters, or an error message
             RowLayout {
                 Layout.fillWidth: true
                 Layout.leftMargin: Kirigami.Units.smallSpacing
@@ -286,7 +286,7 @@ PlasmoidItem {
                 wrapMode: Text.WordWrap
             }
 
-            // Courbe pleine largeur
+            // Full-width graph
             Sparkline {
                 Layout.fillWidth: true
                 Layout.fillHeight: true

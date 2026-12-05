@@ -4,11 +4,11 @@ CMakeUserPresets.json
 *.user
 .cache/
 
-# Config locale (peut contenir des identifiants RPC)
+# Local config (may contain RPC credentials)
 rivage.conf
 *.conf
 
-# Outils / éditeur
+# Tools / editors
 .claude/
 .vscode/
 .idea/

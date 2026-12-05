@@ -16,10 +16,11 @@
 
 class TorrentModel;
 class JsonModel;
+class SecretStore;
 
-// Formats d'affichage pour QML (tailles, débits, durées), traduits. On y accède par `transmission.format` : la liaison
-// dépend alors de cette propriété et se recalcule quand la langue change (un appel direct à une fonction C++ ne
-// créerait aucune dépendance et garderait l'ancienne langue).
+// Display formats for QML (sizes, speeds, durations), translated. Accessed through `transmission.format`: the binding
+// then depends on this property and is recomputed when the language changes (a direct call to a C++ function would
+// create no dependency and keep the old language).
 class Formatter : public QObject
 {
     Q_OBJECT
@@ -31,9 +32,9 @@ public:
     Q_INVOKABLE QString eta(qint64 seconds) const;
 };
 
-// Client pour l'API RPC de transmission-daemon.
-// Gère le jeton X-Transmission-Session-Id (réponse 409), l'authentification
-// basique et un rafraîchissement périodique de la liste des torrents.
+// Client for the transmission-daemon RPC API.
+// Handles the X-Transmission-Session-Id token (409 response), basic
+// authentication and a periodic refresh of the torrent list.
 class TransmissionClient : public QObject
 {
     Q_OBJECT
@@ -41,9 +42,9 @@ class TransmissionClient : public QObject
     Q_PROPERTY(Formatter *format READ format NOTIFY formatChanged)
     Q_PROPERTY(QString host READ host WRITE setHost NOTIFY configChanged)
     Q_PROPERTY(int port READ port WRITE setPort NOTIFY configChanged)
-    // HTTPS : Transmission ne le gère pas lui-même, mais il est souvent placé derrière un reverse proxy TLS
+    // HTTPS: Transmission does not handle it itself, but it often sits behind a TLS reverse proxy
     Q_PROPERTY(bool https READ https WRITE setHttps NOTIFY configChanged)
-    // Le démon tourne sur ce PC : seulement alors ses dossiers sont les nôtres (corbeille autorisée)
+    // The daemon runs on this computer: only then are its folders ours (trash allowed)
     Q_PROPERTY(bool daemonIsLocal READ daemonIsLocal NOTIFY configChanged)
     Q_PROPERTY(QString username READ username WRITE setUsername NOTIFY configChanged)
     Q_PROPERTY(QString password READ password WRITE setPassword NOTIFY configChanged)
@@ -52,20 +53,20 @@ class TransmissionClient : public QObject
     Q_PROPERTY(qint64 downloadSpeed READ downloadSpeed NOTIFY statsChanged)
     Q_PROPERTY(qint64 uploadSpeed READ uploadSpeed NOTIFY statsChanged)
     Q_PROPERTY(QString freeSpace READ freeSpace NOTIFY statsChanged)
-    // Réglages de session du démon (relus à chaque rafraîchissement)
-    Q_PROPERTY(bool altSpeedEnabled READ altSpeedEnabled NOTIFY sessionChanged)   // « mode lent »
-    Q_PROPERTY(int altSpeedDown READ altSpeedDown NOTIFY sessionChanged)          // ko/s
-    Q_PROPERTY(int altSpeedUp READ altSpeedUp NOTIFY sessionChanged)              // ko/s
+    // Daemon session settings (re-read on every refresh)
+    Q_PROPERTY(bool altSpeedEnabled READ altSpeedEnabled NOTIFY sessionChanged)   // "slow mode"
+    Q_PROPERTY(int altSpeedDown READ altSpeedDown NOTIFY sessionChanged)          // kB/s
+    Q_PROPERTY(int altSpeedUp READ altSpeedUp NOTIFY sessionChanged)              // kB/s
     Q_PROPERTY(bool queueEnabled READ queueEnabled NOTIFY sessionChanged)
-    Q_PROPERTY(int queueSize READ queueSize NOTIFY sessionChanged)                // téléchargements simultanés
-    Q_PROPERTY(QString downloadDir READ downloadDir NOTIFY sessionChanged)        // dossier de sauvegarde
-    // Fichiers décochés automatiquement à l'ajout d'un torrent (motifs « * » et « ? », ex. « *.nfo »)
+    Q_PROPERTY(int queueSize READ queueSize NOTIFY sessionChanged)                // simultaneous downloads
+    Q_PROPERTY(QString downloadDir READ downloadDir NOTIFY sessionChanged)        // download folder
+    // Files unchecked automatically when a torrent is added ("*" and "?" patterns, e.g. "*.nfo")
     Q_PROPERTY(bool ignoreEnabled READ ignoreEnabled WRITE setIgnoreEnabled NOTIFY ignoreChanged)
     Q_PROPERTY(QString ignorePatterns READ ignorePatterns WRITE setIgnorePatterns NOTIFY ignoreChanged)
-    // Annulation du dernier retrait (✕ ou corbeille), proposée quelques secondes
+    // Undo of the last removal (✕ or trash), offered for a few seconds
     Q_PROPERTY(bool undoAvailable READ undoAvailable NOTIFY undoAvailableChanged)
-    // Panneau de détails : torrent affiché (-1 = fermé) et ses listes. Rafraîchis à leur propre rythme (plus lent
-    // que la liste) et seulement pour l'onglet visible
+    // Details panel: torrent shown (-1 = closed) and its lists. Refreshed at their own pace (slower
+    // than the list) and only for the visible tab
     Q_PROPERTY(int detailsId READ detailsId NOTIFY detailsIdChanged)
     Q_PROPERTY(QVariantMap details READ details NOTIFY detailsChanged)
     Q_PROPERTY(QAbstractItemModel *fileModel READ fileModel CONSTANT)
@@ -85,7 +86,7 @@ public:
     bool https() const { return m_https; }
     void setHttps(bool on);
     bool daemonIsLocal() const { return isLocalHost(m_host); }
-    // localhost, adresse de bouclage (127.0.0.0/8, ::1) ou nom de cette machine
+    // localhost, loopback address (127.0.0.0/8, ::1) or this machine's name
     static bool isLocalHost(const QString &host);
     QString username() const { return m_user; }
     void setUsername(const QString &u);
@@ -114,44 +115,44 @@ public:
     QAbstractItemModel *peerModel() const;
     QAbstractItemModel *trackerModel() const;
 
-    // Après un changement de langue : les textes formatés ici (tailles, débits, durées) sont recalculés
+    // After a language change: the strings formatted here (sizes, speeds, durations) are recomputed
     void retranslate();
-    void refresh();   // relit la liste et les réglages du démon (appelé par le timer et après chaque action)
+    void refresh();   // re-reads the list and the daemon settings (called by the timer and after each action)
     Q_INVOKABLE void start(int id);
     Q_INVOKABLE void stop(int id);
     Q_INVOKABLE void startAll();
     Q_INVOKABLE void stopAll();
-    // Retire le torrent de la liste (fichiers conservés) et propose « Annuler » : le torrent est ré-ajouté
+    // Removes the torrent from the list (files kept) and offers "Undo": the torrent is added again
     Q_INVOKABLE void remove(int id);
-    // Retire le torrent puis déplace ses fichiers à la corbeille. Refusé si le démon n'est pas sur ce PC : un dossier
-    // distant peut porter le même chemin qu'un dossier local sans rapport (NAS et PC avec /data/torrents…)
+    // Removes the torrent then moves its files to the trash. Refused if the daemon is not on this computer: a remote
+    // folder can have the same path as an unrelated local folder (NAS and PC with /data/torrents…)
     Q_INVOKABLE void removeAndTrash(int id, const QString &downloadDir, const QString &name);
-    Q_INVOKABLE void undoTrash();      // annule le dernier retrait : fichiers remis en place (corbeille) et torrent ré-ajouté
-    Q_INVOKABLE void discardUndo();    // l'annulation n'est plus proposée
+    Q_INVOKABLE void undoTrash();      // undoes the last removal: files put back (trash) and torrent added again
+    Q_INVOKABLE void discardUndo();    // undo is no longer offered
     Q_INVOKABLE void showDetails(int id);
     Q_INVOKABLE void closeDetails();
-    // Onglet visible du panneau de détails (0 fichiers, 1 pairs, 2 trackers, 3 infos) : seul lui est rafraîchi
+    // Visible tab of the details panel (0 files, 1 peers, 2 trackers, 3 info): only this one is refreshed
     Q_INVOKABLE void setDetailsTab(int tab);
     Q_INVOKABLE void setFileWanted(int torrentId, int fileIndex, bool wanted);
-    // Place le torrent à cette position de la file (les autres se décalent) ; 0 = en premier
+    // Moves the torrent to this queue position (the others shift); 0 = first
     Q_INVOKABLE void setQueuePosition(int id, int position);
-    Q_INVOKABLE void reannounce(int id);   // demander plus de pairs au tracker
-    Q_INVOKABLE void verify(int id);       // revérifier les données locales
-    Q_INVOKABLE void copyMagnet(int id);   // lien magnet dans le presse-papiers
-    // `external` : ajout venu de l'extérieur (navigateur, double-clic) ; le résultat est alors aussi signalé par une
-    // notification du bureau si la fenêtre n'est pas au premier plan (le toast serait invisible)
+    Q_INVOKABLE void reannounce(int id);   // ask the tracker for more peers
+    Q_INVOKABLE void verify(int id);       // verify local data again
+    Q_INVOKABLE void copyMagnet(int id);   // magnet link to the clipboard
+    // `external`: add coming from outside (browser, double-click); the result is then also reported by a
+    // desktop notification if the window is not in front (the toast would be invisible)
     Q_INVOKABLE void addMagnet(const QString &link, bool external = false);
     Q_INVOKABLE void addTorrentFile(const QUrl &fileUrl, bool external = false);
     Q_INVOKABLE void saveSettings();
-    // maxParallel <= 0 : pas de limite (file d'attente désactivée)
+    // maxParallel <= 0: no limit (queue disabled)
     Q_INVOKABLE void saveSessionSettings(bool altEnabled, int altDownKBps, int altUpKBps,
                                          int maxParallel, const QString &downloadDir);
     Q_INVOKABLE void setAltSpeed(bool on);
     Q_INVOKABLE void openFolder(const QString &downloadDir, const QString &name);
 
-    // Côté QML : transmission.format (voir Formatter)
-    static QString formatBytes(qint64 bytes);        // ko, Mo, Go… (1 ko = 1000 o, comme Transmission)
-    static QString formatBytesBinary(qint64 bytes);  // Kio, Mio… (1 Kio = 1024 o) : tailles de pièces
+    // From QML: transmission.format (see Formatter)
+    static QString formatBytes(qint64 bytes);        // kB, MB, GB… (1 kB = 1000 B, like Transmission)
+    static QString formatBytesBinary(qint64 bytes);  // KiB, MiB… (1 KiB = 1024 B): piece sizes
     static QString formatSpeed(qint64 bytesPerSec);
     static QString formatEta(qint64 seconds);
 
@@ -163,7 +164,7 @@ signals:
     void statsChanged();
     void sessionChanged();
     void notify(const QString &message);
-    void undoOffered(const QString &message);   // un toast avec « Annuler » doit s'afficher
+    void undoOffered(const QString &message);   // a toast with "Undo" must be shown
     void undoAvailableChanged();
     void ignoreChanged();
     void detailsIdChanged();
@@ -171,41 +172,41 @@ signals:
 
 private:
     using Callback = std::function<void(const QJsonObject &)>;
-    // Appelé si la requête échoue (réseau, identifiants, ou réponse « erreur » du démon), avec la raison.
-    // Quand il est fourni, l'appelant gère le message : aucun toast « Erreur : … » n'est émis à sa place.
+    // Called if the request fails (network, credentials, or "error" response from the daemon), with the reason.
+    // When provided, the caller handles the message: no "Error: …" toast is emitted in its place.
     using ErrorCallback = std::function<void(const QString &reason)>;
     void call(const QString &method, const QJsonObject &args, Callback cb = {}, ErrorCallback err = {}, int retries = 1);
-    // Erreur d'une requête de fond (rafraîchissement) : un seul toast tant que la même requête reste en erreur
+    // Error of a background request (refresh): a single toast as long as the same request keeps failing
     ErrorCallback backgroundError(const QString &method, const QString &label = {});
     void action(const QString &method, const QList<int> &ids);
     void fetchDetails();
-    // Tri des fichiers d'un torrent qu'on vient d'ajouter : décoche ceux qui correspondent aux motifs
+    // Sorting the files of a torrent just added: unchecks the ones matching the patterns
     void trackNewTorrent(const QJsonObject &added);
     void applyIgnoreRules(int id);
     void pollIgnoreRules();
-    // Pendant l'attente des métadonnées d'un magnet, le téléchargement est bridé à ~1 Ko/s (les métadonnées ne
-    // comptent pas dans la limite) pour ne pas récupérer les fichiers ignorés avant de les avoir décochés.
-    // `releaseThrottle` retire cette limite ; `releaseStaleThrottles` rattrape ceux qu'une fermeture de Rivage a laissés.
+    // While waiting for a magnet's metadata, downloading is throttled to ~1 kB/s (metadata does not
+    // count towards the limit) so that skipped files are not fetched before being unchecked.
+    // `releaseThrottle` lifts this limit; `releaseStaleThrottles` catches the ones a Rivage shutdown left behind.
     void releaseThrottle(int id);
     void releaseStaleThrottles();
     void saveThrottled();
-    // Ajout commun au magnet et au .torrent. `filesKnown` : la liste des fichiers est connue dès l'ajout (.torrent) ;
-    // le torrent est alors ajouté en pause, trié selon les motifs, puis démarré (rien ne se télécharge avant le tri).
-    // Un magnet doit au contraire démarrer pour recevoir ses métadonnées : il est trié dès qu'elles arrivent.
+    // Add path shared by magnet links and .torrent files. `filesKnown`: the file list is known when adding (.torrent);
+    // the torrent is then added paused, sorted according to the patterns, then started (nothing downloads before sorting).
+    // A magnet link on the contrary must start to receive its metadata: it is sorted as soon as it arrives.
     void addTorrent(QJsonObject args, bool filesKnown, bool external);
     void desktopNotify(const QString &message);
     void filterThenStart(int id, const QString &name, bool external);
-    // Dernier retrait : de quoi ré-ajouter le torrent (et remettre ses fichiers si on les a mis à la corbeille)
+    // Last removal: what is needed to add the torrent again (and put its files back if they went to the trash)
     struct TrashUndo {
         bool valid = false;
-        QString target;        // emplacement d'origine des fichiers (vide : fichiers non touchés)
-        QString pathInTrash;   // où ils sont dans la corbeille (vide : fichiers non touchés)
+        QString target;        // original location of the files (empty: files untouched)
+        QString pathInTrash;   // where they are in the trash (empty: files untouched)
         QString downloadDir;
-        QString metainfo;      // .torrent en base64 si lisible, sinon on retombe sur le magnet
+        QString metainfo;      // .torrent as base64 if readable, otherwise fall back to the magnet link
         QString magnet;
-        bool paused = false;   // le torrent était en pause : il le redevient
+        bool paused = false;   // the torrent was paused: it will be again
     };
-    // Relève ce qu'il faut pour ré-ajouter le torrent `id`, avant de le retirer
+    // Collects what is needed to add torrent `id` again, before removing it
     void snapshotForUndo(int id, std::function<void(TrashUndo)> cb);
     void offerUndo(TrashUndo undo, const QString &message);
     static QByteArray readTorrentFile(const QString &path, QString *error);
@@ -223,16 +224,16 @@ private:
     TrashUndo m_undo;
     bool m_ignoreEnabled = true;
     QString m_ignorePatterns = QStringLiteral("*.nfo");
-    QSet<QString> m_reportedErrors;       // requêtes de fond déjà signalées en erreur
-    QHash<int, qint64> m_ignorePending;   // id -> échéance (ms) ; magnet : on attend les métadonnées
-    QSet<int> m_ignoreBusy;               // requêtes en vol
-    QHash<int, QString> m_ignoreThrottled;   // id -> hash des torrents bridés par nous (le hash survit à une relance du démon)
-    QSet<QString> m_ignoreStuck;             // hash dont le retrait de la limite a échoué : on réessaie à la prochaine session
+    QSet<QString> m_reportedErrors;       // background requests already reported as failing
+    QHash<int, qint64> m_ignorePending;   // id -> deadline (ms); magnet: waiting for metadata
+    QSet<int> m_ignoreBusy;               // requests in flight
+    QHash<int, QString> m_ignoreThrottled;   // id -> hash of the torrents we throttled (the hash survives a daemon restart)
+    QSet<QString> m_ignoreStuck;             // hashes whose limit could not be lifted: retried next session
     QTimer m_ignoreTimer;
     int m_detailsId = -1;
     int m_detailsTab = 0;
-    bool m_detailsStatic = false;   // infos qui ne bougent pas (liste des fichiers, hash…) déjà lues pour ce torrent
-    QJsonArray m_filesMeta;         // nom + taille de chaque fichier, lus une seule fois
+    bool m_detailsStatic = false;   // info that does not change (file list, hash…) already read for this torrent
+    QJsonArray m_filesMeta;         // name + size of each file, read only once
     QTimer m_detailsTimer;
     QVariantMap m_details;
     QTimer m_timer;
@@ -242,6 +243,10 @@ private:
     bool m_https = false;
     QString m_user;
     QString m_pass;
+    SecretStore *m_secrets = nullptr;
+    bool m_passwordLoaded = false;   // read from the secret store (or the settings file)
+    bool m_passwordEdited = false;   // changed in the settings before it was loaded: keep the new one
+    QList<std::function<void()>> m_waitingForPassword;   // requests made before the password was loaded
     bool m_connected = false;
     QString m_lastError;
     qint64 m_down = 0;
@@ -253,9 +258,9 @@ private:
     int m_altUp = 50;
     bool m_queueEnabled = true;
     int m_queueSize = 5;
-    bool m_startAdded = true;       // start-added-torrents du démon
-    bool m_sessionKnown = false;    // réglages du démon déjà lus au moins une fois
-    QString m_appliedHost;          // démon auquel la liste affichée correspond
+    bool m_startAdded = true;       // the daemon's start-added-torrents
+    bool m_sessionKnown = false;    // daemon settings read at least once
+    QString m_appliedHost;          // daemon the displayed list belongs to
     int m_appliedPort = 0;
     bool m_appliedHttps = false;
 };

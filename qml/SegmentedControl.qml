@@ -5,25 +5,25 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Sélecteur segmenté : le segment actif est en relief, les autres s'éclairent au survol.
-// Sert aux filtres de la liste et aux onglets du panneau de détails.
+// Segmented selector: the active segment is raised, the others light up on hover.
+// Used for the list filters and the details panel tabs.
 //
 //   SegmentedControl {
-//       model: [ { key: "all", label: "Tous" }, { key: "error", label: "Erreurs", danger: true, hidden: !hasErrors } ]
+//       model: [ { key: "all", label: "All" }, { key: "error", label: "Errors", danger: true, hidden: !hasErrors } ]
 //       current: filter.category
-//       countFor: (key) => ...      // nombre affiché après le libellé (< 0 : aucun)
+//       countFor: (key) => ...      // number shown after the label (< 0: none)
 //       onSelected: (key) => ...
 //   }
 Rectangle {
     id: root
 
-    // [{ key, label, danger (texte d'erreur), hidden (segment masqué sauf s'il est actif) }]
+    // [{ key, label, danger (error text), hidden (segment hidden unless active) }]
     property var model: []
     property var current
-    // Appelé par segment : sa valeur est suivie par la liaison, donc le nombre se met à jour tout seul
+    // Called per segment: its value is tracked by the binding, so the number updates by itself
     property var countFor: function (key) { return -1 }
     property color fill: Theme.surface
-    property bool equalWidths: false   // segments de même largeur, quelle que soit la longueur du libellé
+    property bool equalWidths: false   // segments of equal width, whatever the label length
     signal selected(var key)
 
     implicitHeight: Theme.controlHeight
@@ -54,7 +54,7 @@ Rectangle {
                 }
                 contentItem: Text {
                     readonly property int count: root.countFor(seg.modelData.key)
-                    // Libellé + nombre (plus discret). Les libellés viennent du code, jamais du réseau.
+                    // Label + number (more discreet). Labels come from the code, never from the network.
                     textFormat: Text.StyledText
                     text: seg.modelData.label + (count >= 0 ? "  <font color=\"" + Theme.textFaint + "\">" + count + "</font>" : "")
                     color: seg.modelData.danger ? Theme.error : seg.active ? Theme.text : Theme.textMuted

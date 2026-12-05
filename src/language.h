@@ -8,15 +8,15 @@
 #include <QString>
 #include <QTranslator>
 
-// Langue de l'interface. Par défaut celle du système (français si le système le préfère à l'anglais, anglais sinon) ;
-// le réglage « ui/language » la force. Le changement s'applique tout de suite : `changed` est émis une fois les
-// traductions installées, à l'appelant de rafraîchir l'interface (QQmlEngine::retranslate…).
+// Interface language. Defaults to the system's (French if the system prefers it to English, English otherwise);
+// the "ui/language" setting forces it. The change applies right away: `changed` is emitted once the
+// translations are installed, and the caller refreshes the interface (QQmlEngine::retranslate…).
 class Language : public QObject
 {
     Q_OBJECT
-    // "" = langue du système, sinon un code de supportedLanguages()
+    // "" = system language, otherwise a code from supportedLanguages()
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY changed)
-    // Langue réellement utilisée ("fr" ou "en")
+    // Language actually in use ("fr" or "en")
     Q_PROPERTY(QString effective READ effective NOTIFY changed)
 
 public:
@@ -26,9 +26,9 @@ public:
     void setLanguage(const QString &language);
     QString effective() const { return m_effective; }
 
-    static QStringList supportedLanguages();   // le français (langue des sources) en premier
-    // Langue à utiliser pour ce réglage, ce système : la première langue préférée du système qu'on sait afficher,
-    // l'anglais à défaut
+    static QStringList supportedLanguages();   // English (the source language) first
+    // Language to use for this setting and this system: the first preferred system language we can display,
+    // English otherwise
     static QString resolve(const QString &setting, const QLocale &system);
 
 signals:

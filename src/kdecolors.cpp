@@ -8,7 +8,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 
-// QSettings renvoie "r,g,b" sous forme de QStringList (la virgule sépare les valeurs).
+// QSettings returns "r,g,b" as a QStringList (the comma separates values).
 static QColor parseRgb(const QVariant &v)
 {
     const QString s = v.metaType().id() == QMetaType::QStringList ? v.toStringList().join(QLatin1Char(','))
@@ -28,8 +28,8 @@ KdeColors::KdeColors(QObject *parent) : QObject(parent)
     m_debounce.setInterval(200);
     connect(&m_debounce, &QTimer::timeout, this, &KdeColors::reload);
 
-    // KConfig remplace le fichier (écriture + rename) : on surveille aussi le dossier
-    // et on ré-arme la surveillance du fichier à chaque événement.
+    // KConfig replaces the file (write + rename): the folder is watched too
+    // and the file watch is re-armed on every event.
     auto kick = [this] { rewatch(); m_debounce.start(); };
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, kick);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, kick);
