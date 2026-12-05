@@ -8,9 +8,9 @@
 
 class QLocalServer;
 
-// Une seule instance de Rivage par session : un second lancement (clic sur un lien magnet, ouverture d'un
-// .torrent, lanceur du menu) transmet ses arguments à la première, qui les ajoute et revient au premier plan.
-// Sans dépendance au bureau : socket locale dans $XDG_RUNTIME_DIR, accessible à l'utilisateur seul.
+// A single Rivage instance per session: a second launch (click on a magnet link, opening a
+// .torrent, menu launcher) passes its arguments to the first one, which adds them and comes to the front.
+// No desktop dependency: local socket in $XDG_RUNTIME_DIR, accessible to the user only.
 class SingleInstance : public QObject
 {
     Q_OBJECT
@@ -18,13 +18,13 @@ class SingleInstance : public QObject
 public:
     explicit SingleInstance(QObject *parent = nullptr);
 
-    // true : on est la première instance, on écoute les suivantes.
-    // false : une instance tournait déjà et a reçu `items` ; il faut quitter.
-    // `items` : liens magnet / URL, ou fichiers en URL absolue (le dossier courant de l'appelant ne compte plus).
+    // true: we are the first instance, we listen for the next ones.
+    // false: an instance was already running and received `items`; we must quit.
+    // `items`: magnet links / URLs, or files as absolute URLs (the caller's working directory no longer matters).
     bool claim(const QStringList &items);
 
 signals:
-    void received(const QStringList &items);   // un autre lancement a transmis ces éléments (peut être vide)
+    void received(const QStringList &items);   // another launch passed these items (may be empty)
 
 private:
     QString socketPath() const;

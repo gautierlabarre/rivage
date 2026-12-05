@@ -3,15 +3,15 @@
 
 import QtQuick
 
-// Courbe de débit pleine largeur (aire dégradée + trait), échelle automatique.
-// Aucune dépendance au thème : ce fichier est copié à l'identique dans le widget Plasma
-// (plasmoid/org.rivage.monitor/contents/ui/Sparkline.qml, vérifié par les tests) ; la couleur se passe en paramètre.
+// Full-width speed graph (gradient area + line), auto-scaled.
+// No dependency on the theme: this file is copied verbatim into the Plasma widget
+// (plasmoid/org.rivage.monitor/contents/ui/Sparkline.qml, checked by the tests); the colour is a parameter.
 Canvas {
     id: root
-    property var values: []                 // octets/s, du plus ancien au plus récent
+    property var values: []                 // bytes/s, oldest first
     property color lineColor: "#3daee9"
-    property real minScale: 1e6             // l'axe ne descend jamais sous 1 Mo/s
-    property real topInset: 0               // zone du haut que la courbe n'atteint pas (ex. sous du texte)
+    property real minScale: 1e6             // the axis never goes below 1 MB/s
+    property real topInset: 0               // top area the graph never reaches (e.g. under some text)
     property real fillAlpha: 0.38
     property real lineAlpha: 1
 
@@ -40,7 +40,7 @@ Canvas {
         for (let i = 0; i < n; ++i)
             pts.push({ x: i * width / (n - 1), y: height - pad - (values[i] / max) * Math.max(1, height - topInset - 2 * pad - 4) })
 
-        // Courbe lissée (points médians + quadratiques)
+        // Smoothed curve (midpoints + quadratic segments)
         ctx.beginPath()
         ctx.moveTo(pts[0].x, pts[0].y)
         for (let i = 1; i < n - 1; ++i)
@@ -52,7 +52,7 @@ Canvas {
         ctx.strokeStyle = css(lineColor, lineAlpha)
         ctx.stroke()
 
-        // Aire sous la courbe, du bord gauche au bord droit
+        // Area under the curve, from the left edge to the right edge
         ctx.lineTo(width, height)
         ctx.lineTo(0, height)
         ctx.closePath()

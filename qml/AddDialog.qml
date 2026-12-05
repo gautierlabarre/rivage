@@ -19,8 +19,8 @@ Popup {
 
     FileDialog {
         id: fileDialog
-        title: qsTr("Choisir un fichier .torrent")
-        nameFilters: [qsTr("Fichiers torrent (*.torrent)")]
+        title: qsTr("Choose a .torrent file")
+        nameFilters: [qsTr("Torrent files (*.torrent)")]
         fileMode: FileDialog.OpenFiles
         onAccepted: {
             for (let i = 0; i < selectedFiles.length; ++i)
@@ -33,7 +33,7 @@ Popup {
         spacing: 14
 
         Text {
-            text: qsTr("Ajouter un torrent")
+            text: qsTr("Add a torrent")
             color: Theme.text
             font { family: Theme.fontFamily; pixelSize: 17; weight: Font.DemiBold }
         }
@@ -41,7 +41,7 @@ Popup {
         TextField {
             id: magnetField
             Layout.fillWidth: true
-            placeholderText: qsTr("Lien magnet ou URL d'un .torrent")
+            placeholderText: qsTr("Magnet link or .torrent URL")
             placeholderTextColor: Theme.textFaint
             color: Theme.text
             font { family: Theme.monoFamily; pixelSize: Theme.fontSmall + 1 }
@@ -60,7 +60,7 @@ Popup {
             spacing: 10
 
             Button {
-                text: qsTr("Fichier .torrent…")
+                text: qsTr(".torrent file…")
                 onClicked: fileDialog.open()
                 leftPadding: 14; rightPadding: 14; topPadding: 8; bottomPadding: 8
                 contentItem: Text { text: parent.text; color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; horizontalAlignment: Text.AlignHCenter }
@@ -68,7 +68,7 @@ Popup {
             }
             Item { Layout.fillWidth: true }
             Button {
-                text: qsTr("Annuler")
+                text: qsTr("Cancel")
                 onClicked: root.close()
                 flat: true
                 contentItem: Text { text: parent.text; color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
@@ -76,7 +76,7 @@ Popup {
             }
             Button {
                 id: addBtn
-                text: qsTr("Ajouter")
+                text: qsTr("Add")
                 enabled: magnetField.text.trim().length > 0
                 leftPadding: 16; rightPadding: 16; topPadding: 8; bottomPadding: 8
                 onClicked: { transmission.addMagnet(magnetField.text); magnetField.clear(); root.close() }

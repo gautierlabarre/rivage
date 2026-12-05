@@ -31,7 +31,7 @@ private slots:
         TorrentModel m;
         m.update({torrent(1, 4, 100), torrent(2, 4, 300), torrent(3, 4, 200)});
         QCOMPARE(ids(m), (QList<int>{2, 3, 1}));
-        // Un nouveau, plus récent, passe en tête sans toucher aux autres
+        // A new, more recent one goes on top without touching the others
         QSignalSpy inserted(&m, &QAbstractItemModel::rowsInserted);
         m.update({torrent(1, 4, 100), torrent(2, 4, 300), torrent(3, 4, 200), torrent(4, 4, 400)});
         QCOMPARE(ids(m), (QList<int>{4, 2, 3, 1}));
@@ -46,15 +46,15 @@ private slots:
         QSignalSpy removed(&m, &QAbstractItemModel::rowsRemoved);
         QSignalSpy counts(&m, &TorrentModel::countChanged);
 
-        m.update({torrent(1, 4, 100, 0.1), torrent(2, 4, 200, 0.2)});   // rien de neuf
+        m.update({torrent(1, 4, 100, 0.1), torrent(2, 4, 200, 0.2)});   // nothing new
         QCOMPARE(changed.count(), 0);
-        QCOMPARE(counts.count(), 1);   // les compteurs sont recalculés à chaque mise à jour
+        QCOMPARE(counts.count(), 1);   // counters are recomputed on every update
 
-        m.update({torrent(1, 4, 100, 0.1), torrent(2, 4, 200, 0.9)});   // un seul a bougé
+        m.update({torrent(1, 4, 100, 0.1), torrent(2, 4, 200, 0.9)});   // only one moved
         QCOMPARE(changed.count(), 1);
-        QCOMPARE(changed.first().first().toModelIndex().row(), 0);      // id 2 est en tête (le plus récent)
+        QCOMPARE(changed.first().first().toModelIndex().row(), 0);      // id 2 is on top (the most recent)
 
-        m.update({torrent(2, 4, 200, 0.9)});                             // id 1 a disparu
+        m.update({torrent(2, 4, 200, 0.9)});                             // id 1 is gone
         QCOMPARE(removed.count(), 1);
         QCOMPARE(ids(m), (QList<int>{2}));
     }
@@ -68,7 +68,7 @@ private slots:
         QCOMPARE(TorrentModel::category(torrent(1, 4, 0)), QStringLiteral("downloading"));
         QCOMPARE(TorrentModel::category(torrent(1, 5, 0)), QStringLiteral("seeding"));
         QCOMPARE(TorrentModel::category(torrent(1, 6, 0)), QStringLiteral("seeding"));
-        // Une erreur prime sur le statut, même si le torrent tourne encore (erreur de tracker)
+        // An error wins over the status, even if the torrent is still running (tracker error)
         QCOMPARE(TorrentModel::category(torrent(1, 6, 0, 1.0, 2)), QStringLiteral("error"));
     }
 
@@ -91,7 +91,7 @@ private slots:
         checking["recheckProgress"] = 0.25;
         QJsonObject magnet = torrent(3, 4, 3, 0.0);
         magnet["metadataPercentComplete"] = 0.6;
-        QJsonObject waiting = torrent(4, 1, 4, 0.9);   // en attente de vérification : pas encore de recheckProgress utile
+        QJsonObject waiting = torrent(4, 1, 4, 0.9);   // waiting for verification: no useful recheckProgress yet
         waiting["recheckProgress"] = 0.0;
         m.update({downloading, checking, magnet, waiting});
 
@@ -102,9 +102,9 @@ private slots:
             return -1.0;
         };
         QCOMPARE(progress(1), 0.42);
-        QCOMPARE(progress(2), 0.25);   // pendant la vérification : recheckProgress
-        QCOMPARE(progress(3), 0.6);    // magnet sans métadonnées : metadataPercentComplete
-        QCOMPARE(progress(4), 0.9);    // en attente de vérification : percentDone
+        QCOMPARE(progress(2), 0.25);   // during verification: recheckProgress
+        QCOMPARE(progress(3), 0.6);    // magnet without metadata: metadataPercentComplete
+        QCOMPARE(progress(4), 0.9);    // waiting for verification: percentDone
     }
 
     void clearEmitsOnceAndIsNoOpWhenEmpty()
@@ -132,14 +132,14 @@ private slots:
         m.update({file(2, "c", true), file(0, "a", true), file(1, "b", true)});
         QCOMPARE(m.rowCount(), 3);
         const int path = Qt::UserRole + 2;
-        QCOMPARE(m.data(m.index(0, 0), path).toString(), QStringLiteral("c"));   // l'ordre reçu est conservé
+        QCOMPARE(m.data(m.index(0, 0), path).toString(), QStringLiteral("c"));   // the order received is kept
 
         QSignalSpy changed(&m, &QAbstractItemModel::dataChanged);
         QSignalSpy inserted(&m, &QAbstractItemModel::rowsInserted);
         m.update({file(2, "c", true), file(0, "a", false), file(1, "b", true), file(3, "d", true)});
-        QCOMPARE(changed.count(), 1);                                            // seul « a » a changé (case décochée)
+        QCOMPARE(changed.count(), 1);                                            // only "a" changed (unchecked)
         QCOMPARE(inserted.count(), 1);
-        QCOMPARE(m.data(m.index(3, 0), path).toString(), QStringLiteral("d"));  // le nouveau arrive en fin de liste
+        QCOMPARE(m.data(m.index(3, 0), path).toString(), QStringLiteral("d"));  // the new one is appended
     }
 
     void jsonModelClear()
@@ -162,11 +162,11 @@ private slots:
         QCOMPARE(f.rowCount(), 4);
 
         f.setCategory("seeding");
-        QCOMPARE(f.rowCount(), 1);                       // « Broken » est en erreur, pas en partage
+        QCOMPARE(f.rowCount(), 1);                       // "Broken" is in error, not seeding
         f.setCategory("error");
         QCOMPARE(f.rowCount(), 1);
         f.setCategory("all");
-        f.setSearch("iso");                              // sans tenir compte de la casse
+        f.setSearch("iso");                              // case-insensitive
         QCOMPARE(f.rowCount(), 2);
         f.setCategory("downloading");
         QCOMPARE(f.rowCount(), 1);

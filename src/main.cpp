@@ -16,8 +16,8 @@
 #include "torrentmodel.h"
 #include "transmissionclient.h"
 
-// Arguments de la ligne de commande -> éléments à ajouter. Un fichier devient une URL absolue ici, pendant qu'on
-// connaît encore le dossier courant du lancement (une instance déjà ouverte n'a pas le même).
+// Command-line arguments -> items to add. A file becomes an absolute URL here, while the working directory
+// of this launch is still known (an instance that is already running has a different one).
 static QStringList itemsFromArguments(const QStringList &args)
 {
     QStringList items;
@@ -35,8 +35,8 @@ static QStringList itemsFromArguments(const QStringList &args)
 
 int main(int argc, char *argv[])
 {
-    // Sous KDE, suit le schéma de couleurs et les polices du bureau (comme Dolphin),
-    // même si la variable n'a pas été héritée par le lanceur.
+    // On KDE, follow the desktop colour scheme and fonts (like Dolphin),
+    // even if the launcher did not pass the variable on.
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORMTHEME")
         && qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QLatin1String("KDE"), Qt::CaseInsensitive))
         qputenv("QT_QPA_PLATFORMTHEME", "kde");
@@ -48,21 +48,21 @@ int main(int argc, char *argv[])
     app.setDesktopFileName("rivage");
     app.setWindowIcon(QIcon(QStringLiteral(":/icons/rivage.png")));
 
-    // Une seule fenêtre : si Rivage tourne déjà, il reçoit nos arguments et on s'arrête là
+    // A single window: if Rivage is already running, it receives our arguments and we stop here
     const QStringList items = itemsFromArguments(app.arguments().mid(1));
     SingleInstance single;
     if (!single.claim(items))
         return 0;
 
-    // Langue : celle du système par défaut, modifiable dans les réglages (installée avant de charger le QML)
+    // Language: the system's by default, can be changed in the settings (installed before loading the QML)
     Language language;
 
-    // Style "Basic" : aucun habillage imposé, tout le look vient de Theme.qml
+    // "Basic" style: no imposed look, everything comes from Theme.qml
     QQuickStyle::setStyle("Basic");
 
     qmlRegisterType<TorrentFilter>("Rivage.Backend", 1, 0, "TorrentFilter");
-    qmlRegisterUncreatableType<TorrentModel>("Rivage.Backend", 1, 0, "TorrentModel", "fourni par le client");
-    qmlRegisterUncreatableType<Formatter>("Rivage.Backend", 1, 0, "Formatter", "fourni par le client");
+    qmlRegisterUncreatableType<TorrentModel>("Rivage.Backend", 1, 0, "TorrentModel", "provided by the client");
+    qmlRegisterUncreatableType<Formatter>("Rivage.Backend", 1, 0, "Formatter", "provided by the client");
 
     KdeColors kdeColors;
     qmlRegisterSingletonInstance("Rivage.Backend", 1, 0, "KdeColors", &kdeColors);
@@ -71,16 +71,16 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
 #ifdef RIVAGE_DEV_QML_DIR
-    // Développement uniquement (option CMake RIVAGE_DEV_QML_DIR) : RIVAGE_QML_DIR contient un dossier « Rivage/ »
-    // avec les .qml du disque ; il passe avant le module embarqué, donc pas besoin de recompiler.
-    // Jamais dans un binaire distribué : cette variable permettrait de remplacer toute l'interface.
+    // Development only (RIVAGE_DEV_QML_DIR CMake option): RIVAGE_QML_DIR holds a "Rivage/" folder
+    // with the .qml files from disk; it takes precedence over the embedded module, so no rebuild is needed.
+    // Never in a distributed binary: this variable would allow replacing the whole interface.
     const QString devQmlDir = qEnvironmentVariable("RIVAGE_QML_DIR");
     if (!devQmlDir.isEmpty())
         engine.addImportPath(devQmlDir);
 #endif
     engine.rootContext()->setContextProperty("transmission", &client);
     engine.rootContext()->setContextProperty("appLanguage", &language);
-    // Changement de langue dans les réglages : textes QML (qsTr), puis formats et messages venant du client
+    // Language change in the settings: QML strings (qsTr), then formats and messages coming from the client
     QObject::connect(&language, &Language::changed, &engine, [&engine, &client] {
         engine.retranslate();
         client.retranslate();
@@ -96,7 +96,7 @@ int main(int argc, char *argv[])
         return 1;
 #endif
 
-    // Ouvert avec un .torrent ou un magnet (double-clic, navigateur) : on l'ajoute
+    // Opened with a .torrent or a magnet link (double-click, browser): add it
     const auto add = [&client](const QStringList &list) {
         for (const QString &item : list) {
             if (item.startsWith(QLatin1String("magnet:")) || item.startsWith(QLatin1String("http://"))
@@ -108,8 +108,8 @@ int main(int argc, char *argv[])
     };
     add(items);
 
-    // Un autre lancement : on ajoute ce qu'il apporte et on ramène la fenêtre (le compositeur peut se contenter
-    // de la signaler dans la barre des tâches s'il refuse de lui donner le focus)
+    // Another launch: add what it brings and raise the window (the compositor may only
+    // flag it in the task bar if it refuses to give it focus)
     QObject::connect(&single, &SingleInstance::received, &app, [&](const QStringList &list) {
         add(list);
         if (engine.rootObjects().isEmpty())

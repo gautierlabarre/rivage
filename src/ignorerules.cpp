@@ -7,7 +7,7 @@ IgnoreRules::IgnoreRules(const QString &patterns)
 {
     const QStringList parts = patterns.split(QRegularExpression(QStringLiteral("[\\s,;]+")), Qt::SkipEmptyParts);
     for (const QString &p : parts)
-        // NonPath : « * » traverse aussi les « / » (« Sample/* » couvre les sous-dossiers)
+        // NonPath: "*" also crosses "/" ("Sample/*" covers subfolders)
         m_rules.append({QRegularExpression(QRegularExpression::wildcardToRegularExpression(
                                                p, QRegularExpression::NonPathWildcardConversion),
                                            QRegularExpression::CaseInsensitiveOption),

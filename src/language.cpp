@@ -25,7 +25,7 @@ QString Language::resolve(const QString &setting, const QLocale &system)
     const QStringList supported = supportedLanguages();
     if (supported.contains(setting))
         return setting;
-    // uiLanguages() suit l'ordre de préférence de l'utilisateur (LANGUAGE=de:fr… donne le français)
+    // uiLanguages() follows the user's order of preference (LANGUAGE=de:fr… gives French)
     for (const QString &name : system.uiLanguages()) {
         const QString code = QLocale::languageToCode(QLocale(name).language());
         if (supported.contains(code))
@@ -52,15 +52,15 @@ void Language::apply()
     const QLocale system = QLocale::system();
     m_effective = resolve(m_language, system);
 
-    // Nombres et dates : ceux du système s'il parle cette langue (fr_CA reste fr_CA), sinon ceux de la langue choisie
+    // Numbers and dates: the system's if it speaks this language (fr_CA stays fr_CA), otherwise those of the chosen language
     QLocale::setDefault(QLocale::languageToCode(system.language()) == m_effective ? system : QLocale(m_effective));
 
     QCoreApplication::removeTranslator(&m_appTranslator);
     QCoreApplication::removeTranslator(&m_qtTranslator);
-    // Les sources sont en français ; rivage_fr ne contient que les formes du pluriel
+    // Source strings are in English; rivage_en only holds the plural forms
     if (m_appTranslator.load(QStringLiteral(":/i18n/rivage_") + m_effective))
         QCoreApplication::installTranslator(&m_appTranslator);
-    // Textes de Qt lui-même (boîtes de dialogue…), s'ils sont installés
+    // Strings from Qt itself (dialogs…), if installed
     if (m_qtTranslator.load(QLocale(m_effective), QStringLiteral("qt"), QStringLiteral("_"),
                             QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
         QCoreApplication::installTranslator(&m_qtTranslator);

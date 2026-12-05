@@ -35,9 +35,9 @@ private slots:
     {
         const IgnoreRules rules(QStringLiteral("Sample/*"));
         const QStringList files{"Film/a.mkv", "Film/Sample/s.mkv", "Film/Sample/deep/s2.mkv"};
-        // « * » traverse les « / » : tout le sous-dossier Sample, mais pas le dossier racine « Film »
+        // "*" crosses "/": the whole Sample subfolder, but not the root folder "Film"
         QCOMPARE(rules.unwanted(files), (QList<int>{1, 2}));
-        // Le nom du dossier racine du torrent n'est jamais pris pour un motif de chemin
+        // The torrent's root folder name is never matched by a path pattern
         QCOMPARE(IgnoreRules(QStringLiteral("Film/*")).unwanted(files), QList<int>());
     }
 
@@ -49,7 +49,7 @@ private slots:
 
     void leavesEverythingAloneWhenAllWouldBeUnchecked()
     {
-        // Un torrent qui ne contient qu'un .nfo : on n'y touche pas
+        // A torrent that only holds a .nfo: leave it alone
         QCOMPARE(IgnoreRules(QStringLiteral("*.nfo")).unwanted({"only.nfo"}), QList<int>());
         QCOMPARE(IgnoreRules(QStringLiteral("*.nfo")).unwanted({"T/a.nfo", "T/b.NFO"}), QList<int>());
     }

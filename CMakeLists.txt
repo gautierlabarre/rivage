@@ -8,19 +8,19 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(GNUInstallDirs)
 
-option(RIVAGE_BUILD_TESTS "Compiler les tests (puis : ctest --test-dir build)" OFF)
-option(RIVAGE_INSTALL_PLASMOID "Installer aussi le widget Plasma (share/plasma/plasmoids)" ON)
-option(RIVAGE_DEV_QML_DIR "Développement : lire les .qml depuis $RIVAGE_QML_DIR (ne pas activer pour un paquet)" OFF)
+option(RIVAGE_BUILD_TESTS "Build the tests (then: ctest --test-dir build)" OFF)
+option(RIVAGE_INSTALL_PLASMOID "Also install the Plasma widget (share/plasma/plasmoids)" ON)
+option(RIVAGE_DEV_QML_DIR "Development: read the .qml files from $RIVAGE_QML_DIR (never enable in a package)" OFF)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 LinguistTools)
+find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 LinguistTools)
 qt_standard_project_setup()
-# Le module QML est embarqué dans l'exécutable (qrc:/qt/qml/Rivage) : l'application
-# fonctionne partout où on la copie, sans fichiers QML à côté (Qt >= 6.5)
+# The QML module is embedded in the executable (qrc:/qt/qml/Rivage): the application
+# runs wherever it is copied, with no QML files next to it (Qt >= 6.5)
 if(COMMAND qt_policy)
     qt_policy(SET QTP0001 NEW)
 endif()
 
-# Logique sans interface (client RPC, modèles, règles d'ignore) : partagée avec les tests
+# UI-less logic (RPC client, models, ignore rules): shared with the tests
 add_library(rivage_core STATIC
     src/transmissionclient.h src/transmissionclient.cpp
     src/jsonlistmodel.h src/jsonlistmodel.cpp
@@ -32,7 +32,7 @@ add_library(rivage_core STATIC
 target_include_directories(rivage_core PUBLIC src)
 target_link_libraries(rivage_core PUBLIC Qt6::Core Qt6::Gui Qt6::Network)
 
-# Optionnel : permet de sélectionner le fichier dans Dolphin au double-clic
+# Optional: lets a double-click select the file in Dolphin
 find_package(Qt6 QUIET COMPONENTS DBus)
 if(Qt6DBus_FOUND)
     target_link_libraries(rivage_core PUBLIC Qt6::DBus)
@@ -44,7 +44,7 @@ qt_add_executable(rivage
     src/kdecolors.h src/kdecolors.cpp
     src/singleinstance.h src/singleinstance.cpp
 )
-# Logo embarqué : icône de la fenêtre (utile même hors installation)
+# Embedded logo: window icon (useful even when not installed)
 qt_add_resources(rivage rivage_icons PREFIX /icons FILES icons/rivage.png)
 
 set(QML_SOURCES
@@ -58,7 +58,7 @@ set(QML_SOURCES
     qml/SegmentedControl.qml
     qml/Sparkline.qml
 )
-# Les fichiers QML sont rangés dans qml/ mais exposés à la racine du module
+# QML files live in qml/ but are exposed at the root of the module
 foreach(f ${QML_SOURCES})
     get_filename_component(base ${f} NAME)
     set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${base})
@@ -78,25 +78,25 @@ endif()
 target_link_libraries(rivage PRIVATE
     rivage_core Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 
-# Traductions, embarquées dans l'exécutable (:/i18n/rivage_<langue>.qm). Les sources sont en français :
-# rivage_en traduit tout, rivage_fr ne donne que les formes du pluriel. Mise à jour après avoir changé des textes :
-#   cmake --build build --target update_translations   (Qt >= 6.7 ; sinon lupdate à la main)
+# Translations, embedded in the executable (:/i18n/rivage_<lang>.qm). Source strings are in English:
+# rivage_fr translates everything, rivage_en only holds the plural forms. To update after changing strings:
+#   cmake --build build --target update_translations   (Qt >= 6.7; otherwise run lupdate by hand)
 qt_add_translations(rivage
     TS_FILES i18n/rivage_en.ts i18n/rivage_fr.ts
     RESOURCE_PREFIX /i18n
 )
 
-# Le .desktop contient le chemin absolu de l'exécutable : le lanceur n'a pas besoin que ~/.local/bin soit dans le PATH
+# The .desktop file holds the absolute path of the executable: the launcher does not need ~/.local/bin in PATH
 configure_file(rivage.desktop.in ${CMAKE_CURRENT_BINARY_DIR}/rivage.desktop @ONLY)
 
 install(TARGETS rivage RUNTIME DESTINATION bin)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/rivage.desktop DESTINATION share/applications)
 install(DIRECTORY icons/hicolor DESTINATION share/icons)
 if(RIVAGE_INSTALL_PLASMOID)
-    # Avec le préfixe ~/.local : même endroit que « kpackagetool6 --install » (relancer plasmashell ensuite)
+    # With the ~/.local prefix: same place as "kpackagetool6 --install" (restart plasmashell afterwards)
     install(DIRECTORY plasmoid/org.rivage.monitor DESTINATION share/plasma/plasmoids)
 
-    # Traductions du widget (gettext, comme tout Plasma) : textes source en anglais, plasmoid/po/<langue>.po
+    # Widget translations (gettext, like the rest of Plasma): English source strings, plasmoid/po/<lang>.po
     find_package(Gettext)
     if(GETTEXT_MSGFMT_EXECUTABLE)
         set(plasmoid_mo_files)
@@ -112,7 +112,7 @@ if(RIVAGE_INSTALL_PLASMOID)
         endforeach()
         add_custom_target(plasmoid_translations ALL DEPENDS ${plasmoid_mo_files})
     else()
-        message(WARNING "msgfmt (gettext) introuvable : le widget Plasma sera installé sans traductions")
+        message(WARNING "msgfmt (gettext) not found: the Plasma widget will be installed without translations")
     endif()
 endif()
 
