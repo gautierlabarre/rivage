@@ -20,7 +20,7 @@ jobs:
   metadata:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install validators
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends desktop-file-utils appstream
@@ -35,7 +35,7 @@ jobs:
     # Oldest runner available: the AppImage then works on any distro with a glibc at least as recent
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install system dependencies
         run: |
@@ -48,7 +48,7 @@ jobs:
             libsecret-1-dev
 
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           cache: true
@@ -100,9 +100,17 @@ jobs:
           # Fix it in the AppDir itself: that is the copy linuxdeploy ends up reading.
           sed -i 's|^Exec=.*|Exec=rivage %U|' AppDir/usr/share/applications/io.github.gautierlabarre.Rivage.desktop
 
+          # Pinned releases, verified by checksum (the "continuous" builds change under our feet).
+          # To update: take the newest release tags, download the two files and replace the tags and sha256 sums.
           base=https://github.com/linuxdeploy
-          curl -fsSL -o linuxdeploy        $base/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
-          curl -fsSL -o linuxdeploy-plugin-qt $base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          LD_TAG=1-alpha-20251107-1
+          LD_SHA256=c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d
+          LD_QT_TAG=1-alpha-20250213-1
+          LD_QT_SHA256=15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724
+          curl -fsSL -o linuxdeploy        $base/linuxdeploy/releases/download/$LD_TAG/linuxdeploy-x86_64.AppImage
+          curl -fsSL -o linuxdeploy-plugin-qt $base/linuxdeploy-plugin-qt/releases/download/$LD_QT_TAG/linuxdeploy-plugin-qt-x86_64.AppImage
+          echo "$LD_SHA256  linuxdeploy" | sha256sum -c -
+          echo "$LD_QT_SHA256  linuxdeploy-plugin-qt" | sha256sum -c -
           chmod +x linuxdeploy linuxdeploy-plugin-qt
 
           export PATH="$PWD:$PATH"
@@ -128,7 +136,7 @@ jobs:
           QT_QPA_PLATFORM=offscreen timeout 8 dist/*.AppImage || code=$?
           test "$code" = 124
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Rivage-AppImage
           path: dist/*
@@ -141,11 +149,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: Rivage-AppImage
           path: dist
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: dist/*
           generate_release_notes: true
