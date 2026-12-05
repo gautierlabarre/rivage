@@ -8,6 +8,9 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(GNUInstallDirs)
 
+# Application ID (reverse DNS): desktop file, icon and Wayland app_id share it
+set(RIVAGE_APP_ID io.github.gautierlabarre.Rivage)
+
 option(RIVAGE_BUILD_TESTS "Build the tests (then: ctest --test-dir build)" OFF)
 option(RIVAGE_INSTALL_PLASMOID "Also install the Plasma widget (share/plasma/plasmoids)" ON)
 option(RIVAGE_USE_KEYCHAIN "Store the RPC password in the desktop secret store (needs QtKeychain for Qt 6)" ON)
@@ -32,6 +35,7 @@ add_library(rivage_core STATIC
     src/secretstore.h src/secretstore.cpp
 )
 target_include_directories(rivage_core PUBLIC src)
+target_compile_definitions(rivage_core PUBLIC RIVAGE_APP_ID="${RIVAGE_APP_ID}")
 target_link_libraries(rivage_core PUBLIC Qt6::Core Qt6::Gui Qt6::Network)
 
 # RPC password in KWallet / Secret Service rather than in the settings file
@@ -102,14 +106,14 @@ qt_add_translations(rivage
 )
 
 # The .desktop file holds the absolute path of the executable: the launcher does not need ~/.local/bin in PATH
-configure_file(rivage.desktop.in ${CMAKE_CURRENT_BINARY_DIR}/rivage.desktop @ONLY)
+configure_file(${RIVAGE_APP_ID}.desktop.in ${CMAKE_CURRENT_BINARY_DIR}/${RIVAGE_APP_ID}.desktop @ONLY)
 
 install(TARGETS rivage RUNTIME DESTINATION bin)
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/rivage.desktop DESTINATION share/applications)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${RIVAGE_APP_ID}.desktop DESTINATION share/applications)
 install(DIRECTORY icons/hicolor DESTINATION share/icons)
 if(RIVAGE_INSTALL_PLASMOID)
     # With the ~/.local prefix: same place as "kpackagetool6 --install" (restart plasmashell afterwards)
-    install(DIRECTORY plasmoid/org.rivage.monitor DESTINATION share/plasma/plasmoids)
+    install(DIRECTORY plasmoid/io.github.gautierlabarre.rivage.monitor DESTINATION share/plasma/plasmoids)
 
     # Widget translations (gettext, like the rest of Plasma): English source strings, plasmoid/po/<lang>.po
     find_package(Gettext)
@@ -123,7 +127,7 @@ if(RIVAGE_INSTALL_PLASMOID)
                 VERBATIM)
             list(APPEND plasmoid_mo_files ${mo})
             install(FILES ${mo} DESTINATION ${CMAKE_INSTALL_LOCALEDIR}/${lang}/LC_MESSAGES
-                    RENAME plasma_applet_org.rivage.monitor.mo)
+                    RENAME plasma_applet_io.github.gautierlabarre.rivage.monitor.mo)
         endforeach()
         add_custom_target(plasmoid_translations ALL DEPENDS ${plasmoid_mo_files})
     else()

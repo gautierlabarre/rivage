@@ -45,7 +45,7 @@ int main(int argc, char *argv[])
     app.setOrganizationName("rivage");
     app.setApplicationName("rivage");
     app.setApplicationDisplayName("Rivage");
-    app.setDesktopFileName("rivage");
+    app.setDesktopFileName(QStringLiteral(RIVAGE_APP_ID));
     app.setWindowIcon(QIcon(QStringLiteral(":/icons/rivage.png")));
 
     // A single window: if Rivage is already running, it receives our arguments and we stop here

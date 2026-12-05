@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Gautier LABARRE
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# French translation of the Rivage Plasma widget (domain plasma_applet_org.rivage.monitor).
+# French translation of the Rivage Plasma widget (domain plasma_applet_io.github.gautierlabarre.rivage.monitor).
 # Compiled to .mo by CMake (gettext's msgfmt) and installed to share/locale/fr/LC_MESSAGES.
 msgid ""
 msgstr ""
