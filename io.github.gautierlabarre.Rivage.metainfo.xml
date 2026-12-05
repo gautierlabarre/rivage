@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Gautier LABARRE
+  SPDX-License-Identifier: CC0-1.0
+-->
+<component type="desktop-application">
+  <id>io.github.gautierlabarre.Rivage</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>Rivage</name>
+  <summary>Desktop client for transmission-daemon</summary>
+  <summary xml:lang="fr">Client de bureau pour transmission-daemon</summary>
+  <developer id="io.github.gautierlabarre">
+    <name>Gautier LABARRE</name>
+  </developer>
+
+  <description>
+    <p>
+      Rivage is a small desktop client for transmission-daemon, built with Qt 6 and QML. It follows your desktop
+      colour scheme, adds torrents from magnet links, .torrent files and drag and drop, and talks to a daemon on
+      this computer or on another machine.
+    </p>
+    <p xml:lang="fr">
+      Rivage est un petit client de bureau pour transmission-daemon, écrit avec Qt 6 et QML. Il suit le schéma de
+      couleurs du bureau, ajoute des torrents depuis des liens magnet, des fichiers .torrent ou par glisser-déposer,
+      et se connecte à un démon sur cet ordinateur ou sur une autre machine.
+    </p>
+    <ul>
+      <li>Progress, speeds, ETA and ratio, with filters and search</li>
+      <li>Queue reordering by drag and drop</li>
+      <li>Files uncheck automatically when a torrent is added (for example *.nfo)</li>
+      <li>Removal with undo, and optional move of the files to the trash for a local daemon</li>
+      <li>Details panel: files, peers, trackers and information</li>
+      <li>Optional Plasma widget with the download speed and a pause/resume button</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.gautierlabarre.Rivage.desktop</launchable>
+  <provides>
+    <binary>rivage</binary>
+  </provides>
+
+  <url type="homepage">https://github.com/gautierlabarre/rivage</url>
+  <url type="bugtracker">https://github.com/gautierlabarre/rivage/issues</url>
+  <url type="vcs-browser">https://github.com/gautierlabarre/rivage</url>
+
+  <categories>
+    <category>Network</category>
+    <category>FileTransfer</category>
+  </categories>
+  <keywords>
+    <keyword>torrent</keyword>
+    <keyword>bittorrent</keyword>
+    <keyword>magnet</keyword>
+    <keyword>transmission</keyword>
+  </keywords>
+
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">600</display_length>
+  </requires>
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="0.1.0" date="2026-12-05">
+      <description>
+        <p>First public release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

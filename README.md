@@ -132,6 +132,12 @@ The widget must stay a self-contained package: `Sparkline.qml` therefore exists 
 The launcher script looks for `rivage` in `PATH`, then in `~/.local/bin`, `/usr/local/bin` and `/usr/bin`.
 Runtime dependencies: `qdbus6`, `systemd-run`.
 
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) (English only, except for the French translation) and
+[SECURITY.md](SECURITY.md) for private vulnerability reports. Changes per release: [CHANGELOG.md](CHANGELOG.md).
+`rivage --version` prints the version.
+
 ## License
 
 GPL-3.0-or-later, see [LICENSE](LICENSE). Each source file carries an SPDX header
