@@ -14,7 +14,7 @@
 #include <QTimer>
 #include <QDebug>
 
-static constexpr qint64 kMaxMessage = 1024 * 1024;   // une liste de liens, pas plus
+static constexpr qint64 kMaxMessage = 1024 * 1024;   // a list of links, nothing more
 
 SingleInstance::SingleInstance(QObject *parent) : QObject(parent) {}
 
@@ -26,20 +26,20 @@ QString SingleInstance::socketPath() const
     return dir + QLatin1String("/rivage.sock");
 }
 
-// Envoie les éléments à l'instance qui tourne déjà et attend son accusé de réception
+// Sends the items to the running instance and waits for its acknowledgement
 bool SingleInstance::forward(const QStringList &items)
 {
     QLocalSocket socket;
     socket.connectToServer(socketPath());
     if (!socket.waitForConnected(500))
-        return false;   // personne n'écoute (ou reste d'une instance plantée)
+        return false;   // nobody is listening (or leftover of a crashed instance)
 
     const QByteArray message = QJsonDocument(QJsonObject{{"items", QJsonArray::fromStringList(items)}})
                                    .toJson(QJsonDocument::Compact) + '\n';
     socket.write(message);
     if (!socket.waitForBytesWritten(1000))
         return false;
-    // Pas d'accusé : l'autre instance est bloquée. On préfère reprendre la main que perdre le lien.
+    // No acknowledgement: the other instance is stuck. Better to take over than to lose the link.
     return socket.waitForReadyRead(2000) && socket.readLine().startsWith("ok");
 }
 
@@ -47,8 +47,8 @@ bool SingleInstance::claim(const QStringList &items)
 {
     const QString path = socketPath();
 
-    // Deux lancements simultanés (double-clic, plusieurs liens) ne doivent pas s'écraser la socket :
-    // la prise de la place est sérialisée. Si le verrou ne vient pas, on tente quand même.
+    // Two simultaneous launches (double-click, several links) must not overwrite each other's socket:
+    // claiming the place is serialised. If the lock cannot be taken, try anyway.
     QLockFile lock(path + QLatin1String(".lock"));
     lock.setStaleLockTime(10000);
     lock.tryLock(5000);
@@ -56,11 +56,11 @@ bool SingleInstance::claim(const QStringList &items)
     if (forward(items))
         return false;
 
-    QLocalServer::removeServer(path);   // socket orpheline d'une instance qui s'est mal terminée
+    QLocalServer::removeServer(path);   // orphan socket from an instance that did not exit cleanly
     m_server = new QLocalServer(this);
     m_server->setSocketOptions(QLocalServer::UserAccessOption);
     if (!m_server->listen(path)) {
-        // Pas de single-instance, mais l'appli doit démarrer quand même
+        // No single instance, but the app must still start
         qWarning() << "Rivage : instance unique indisponible :" << m_server->errorString();
         delete m_server;
         m_server = nullptr;
@@ -74,7 +74,7 @@ void SingleInstance::onNewConnection()
 {
     while (QLocalSocket *socket = m_server->nextPendingConnection()) {
         connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
-        // Un client qui n'enverrait jamais de ligne complète ne doit pas rester là
+        // A client that never sends a complete line must not linger
         QTimer::singleShot(5000, socket, [socket] { socket->abort(); socket->deleteLater(); });
 
         connect(socket, &QLocalSocket::readyRead, this, [this, socket] {

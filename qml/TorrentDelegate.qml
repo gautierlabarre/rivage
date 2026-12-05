@@ -5,7 +5,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Ligne compacte : nom + % + pause/play + ✕, barre fine, puis débit / reste.
+// Compact row: name + % + pause/play + ✕, thin bar, then speed / remaining.
 Rectangle {
     id: row
     required property int torrentId
@@ -27,24 +27,24 @@ Rectangle {
     signal openRequested(int id)
     signal detailsRequested(int id, string name)
 
-    // Vrai pour le dernier torrent ouvert par double-clic
+    // True for the last torrent opened by double-click
     property bool lastOpened: false
 
     readonly property color stateColor: Theme.colorFor(category)
     readonly property bool isPaused: status === 0
-    // Pause / reprise : selon l'état réel. Une erreur tracker (error 1 ou 2) laisse le torrent actif :
-    // il doit pouvoir être mis en pause. Une erreur locale arrête le démon-side le torrent (status 0) : ▶ s'affiche alors.
+    // Pause / resume: based on the actual state. A tracker error (error 1 or 2) leaves the torrent active:
+    // it must still be possible to pause it. A local error stops the torrent on the daemon side (status 0): ▶ is shown then.
     readonly property bool showPlay: isPaused
 
-    // ─── Réorganisation de la file par glisser-déposer (poignée à gauche, visible au survol) ───
-    // La liste est triée par position dans la file : déposer la ligne à un endroit = lui donner la position
-    // de la ligne qui s'y trouvait. L'état du glissement (origine, cible) vit dans le ListView.
+    // ─── Queue reordering by drag and drop (handle on the left, visible on hover) ───
+    // The list is sorted by queue position: dropping the row somewhere = giving it the position
+    // of the row that was there. The drag state (origin, target) lives in the ListView.
     readonly property var view: ListView.view
     readonly property bool dragging: dragger.active
     readonly property bool dropAbove: view !== null && view.dragFrom >= 0 && view.dropIndex === index && index < view.dragFrom
     readonly property bool dropBelow: view !== null && view.dragFrom >= 0 && view.dropIndex === index && index > view.dragFrom
     property real pressContentY: 0
-    // Décalage vertical de la ligne : mouvement du pointeur (indépendant du défilement) + défilement depuis le début
+    // Vertical offset of the row: pointer movement (independent of scrolling) + scrolling since the start
     readonly property real dragOffset: dragger.active
         ? dragger.centroid.scenePosition.y - dragger.centroid.scenePressPosition.y + (view.contentY - pressContentY)
         : 0
@@ -66,7 +66,7 @@ Rectangle {
     Behavior on color { ColorAnimation { duration: 140 } }
     border { width: dragging ? 1 : 0; color: Theme.accent }
 
-    // Trait d'accent : où la ligne atterrira
+    // Accent line: where the row will land
     Rectangle {
         visible: row.dropAbove
         anchors { left: parent.left; right: parent.right; top: parent.top }
@@ -78,7 +78,7 @@ Rectangle {
         height: 2; color: Theme.accent; z: 5
     }
 
-    // Poignée
+    // Handle
     Item {
         id: grip
         visible: row.view !== null && row.view.canReorder
@@ -98,7 +98,7 @@ Rectangle {
         HoverHandler { cursorShape: Qt.OpenHandCursor }
         DragHandler {
             id: dragger
-            target: null          // c'est la ligne qui se déplace (via transform), pas la poignée
+            target: null          // the row moves (through transform), not the handle
             cursorShape: Qt.ClosedHandCursor
             onActiveChanged: {
                 const v = row.view
@@ -117,13 +117,13 @@ Rectangle {
         }
     }
 
-    // Défilement automatique quand on tire la ligne près du bord haut ou bas de la liste
+    // Auto-scroll when the row is dragged near the top or bottom edge of the list
     Timer {
         interval: 16; repeat: true; running: dragger.active
         onTriggered: {
             const v = row.view
             const edge = 48
-            const y = row.y - v.contentY + row.height / 2 + row.dragOffset   // centre de la ligne dans la vue
+            const y = row.y - v.contentY + row.height / 2 + row.dragOffset   // centre of the row in the view
             const top = v.originY, bottom = v.originY + v.contentHeight - v.height
             if (y < edge && v.contentY > top)
                 v.contentY = Math.max(top, v.contentY - (edge - y) / 4 - 2)
@@ -132,13 +132,13 @@ Rectangle {
         }
     }
 
-    // Filet de séparation
+    // Separator line
     Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: 1
         color: Theme.separator
     }
-    // Repère du dernier torrent ouvert
+    // Marker of the last opened torrent
     Rectangle {
         visible: row.lastOpened
         width: 3
@@ -148,7 +148,7 @@ Rectangle {
 
     HoverHandler { id: hover }
 
-    // ─── Menu contextuel (clic droit) ───────────────────────────
+    // ─── Context menu (right click) ───────────────────────────
     component ActionItem: MenuItem {
         id: mi
         property bool danger: false
@@ -181,42 +181,42 @@ Rectangle {
         }
 
         ActionItem {
-            text: row.showPlay ? qsTr("Reprendre") : qsTr("Mettre en pause")
+            text: row.showPlay ? qsTr("Resume") : qsTr("Pause")
             onTriggered: row.showPlay ? transmission.start(row.torrentId) : transmission.stop(row.torrentId)
         }
         ActionItem {
-            text: qsTr("Détails…")
+            text: qsTr("Details…")
             onTriggered: row.detailsRequested(row.torrentId, row.name)
         }
         Separator {}
         ActionItem {
-            text: qsTr("Demander plus de pairs")
+            text: qsTr("Ask for more peers")
             enabled: !row.isPaused
             onTriggered: transmission.reannounce(row.torrentId)
         }
         ActionItem {
-            text: qsTr("Vérifier les données locales")
+            text: qsTr("Verify local data")
             onTriggered: transmission.verify(row.torrentId)
         }
         ActionItem {
-            text: qsTr("Copier le lien magnet")
+            text: qsTr("Copy magnet link")
             onTriggered: transmission.copyMagnet(row.torrentId)
         }
         ActionItem {
-            text: qsTr("Ouvrir le dossier")
+            text: qsTr("Open folder")
             onTriggered: transmission.openFolder(row.downloadDir, row.name)
         }
         Separator {}
         ActionItem {
-            text: qsTr("Retirer de la liste")
+            text: qsTr("Remove from list")
             onTriggered: transmission.remove(row.torrentId)
         }
         ActionItem {
             danger: true
-            // Démon distant : son dossier n'est pas forcément celui qui porte le même chemin ici
+            // Remote daemon: its folder is not necessarily the one with the same path here
             enabled: transmission.daemonIsLocal
-            text: transmission.daemonIsLocal ? qsTr("Retirer et mettre les fichiers à la corbeille")
-                                             : qsTr("Corbeille : démon local uniquement")
+            text: transmission.daemonIsLocal ? qsTr("Remove and move files to trash")
+                                             : qsTr("Trash: local daemon only")
             onTriggered: transmission.removeAndTrash(row.torrentId, row.downloadDir, row.name)
         }
     }
@@ -245,7 +245,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 text: row.name
-                textFormat: Text.PlainText   // venu du réseau : jamais interprété comme du HTML
+                textFormat: Text.PlainText   // comes from the network: never interpreted as HTML
                 elide: Text.ElideMiddle
                 color: row.isPaused ? Theme.textMuted : Theme.text
                 font { family: Theme.fontFamily; pixelSize: Theme.fontSize; weight: Font.Medium }
@@ -253,19 +253,19 @@ Rectangle {
             IconButton {
                 size: 24
                 glyph: row.showPlay ? "▶" : "❚❚"
-                tip: row.showPlay ? qsTr("Reprendre") : qsTr("Pause")
+                tip: row.showPlay ? qsTr("Resume") : qsTr("Pause")
                 onClicked: row.showPlay ? transmission.start(row.torrentId)
                                         : transmission.stop(row.torrentId)
             }
             IconButton {
                 size: 24
                 glyph: "✕"
-                tip: qsTr("Retirer de la liste (les fichiers sont conservés) — annulable")
+                tip: qsTr("Remove from list (files are kept) — can be undone")
                 onClicked: transmission.remove(row.torrentId)
             }
         }
 
-        // Barre de progression fine
+        // Thin progress bar
         Rectangle {
             Layout.fillWidth: true
             Layout.rightMargin: 6
@@ -318,7 +318,7 @@ Rectangle {
                 font { family: Theme.monoFamily; pixelSize: Theme.fontSmall }
             }
             Item { Layout.fillWidth: true; visible: row.error === 0 }
-            // À droite : temps restant (ou ratio) · % · taille totale
+            // Right side: time left (or ratio) · % · total size
             Row {
                 spacing: 10
                 Text {
@@ -342,26 +342,26 @@ Rectangle {
         }
     }
 
-    // Temps restant en téléchargement, ratio en partage, rien sinon
+    // Time left while downloading, ratio while seeding, nothing otherwise
     function timeText() {
         if (row.category === "downloading" && row.eta >= 0) return transmission.format.eta(row.eta)
         if (row.category === "seeding") return qsTr("ratio %1").arg(row.ratio < 0 ? "—" : row.ratio.toFixed(2))
         return ""
     }
     function sizeText() {
-        return row.size <= 0 ? qsTr("Métadonnées…") : transmission.format.bytes(row.size)
+        return row.size <= 0 ? qsTr("Metadata…") : transmission.format.bytes(row.size)
     }
 
     function statusText() {
         switch (row.status) {
-        case 0: return row.progress >= 1 ? qsTr("Terminé") : qsTr("En pause")
-        case 1: return qsTr("Vérification en attente")
-        case 2: return qsTr("Vérification")
-        case 3: return qsTr("En file")
-        case 4: return row.peers > 0 ? qsTr("Téléchargement · %n pair(s)", "", row.peers)
-                                     : qsTr("Recherche de pairs")
-        case 5: return qsTr("Partage en file")
-        default: return row.peers > 0 ? qsTr("Partage · %n pair(s)", "", row.peers) : qsTr("Partage")
+        case 0: return row.progress >= 1 ? qsTr("Finished") : qsTr("Paused")
+        case 1: return qsTr("Waiting to verify")
+        case 2: return qsTr("Verifying")
+        case 3: return qsTr("Queued")
+        case 4: return row.peers > 0 ? qsTr("Downloading · %n peer(s)", "", row.peers)
+                                     : qsTr("Looking for peers")
+        case 5: return qsTr("Queued for seeding")
+        default: return row.peers > 0 ? qsTr("Seeding · %n peer(s)", "", row.peers) : qsTr("Seeding")
         }
     }
 }

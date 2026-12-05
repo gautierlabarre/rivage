@@ -23,7 +23,7 @@ void JsonListModel::update(const QJsonArray &items)
         incoming.insert(k, o);
     }
 
-    // 1. Retirer ceux qui ont disparu
+    // 1. Remove the ones that are gone
     for (int i = m_items.size() - 1; i >= 0; --i) {
         if (!incoming.contains(keyOf(m_items.at(i)))) {
             beginRemoveRows({}, i, i);
@@ -32,7 +32,7 @@ void JsonListModel::update(const QJsonArray &items)
         }
     }
 
-    // 2. Mettre à jour ceux qui existent
+    // 2. Update the ones that exist
     QSet<QString> known;
     for (int i = 0; i < m_items.size(); ++i) {
         const QString k = keyOf(m_items.at(i));
@@ -44,7 +44,7 @@ void JsonListModel::update(const QJsonArray &items)
         }
     }
 
-    // 3. Ajouter les nouveaux
+    // 3. Add the new ones
     QVector<QJsonObject> fresh;
     for (const QString &k : std::as_const(order))
         if (!known.contains(k)) fresh.append(incoming.value(k));

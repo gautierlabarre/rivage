@@ -4,15 +4,15 @@
 import QtQuick
 import QtQuick.Controls
 
-// Petit bouton rond avec un glyphe. Sous KDE tu peux remplacer `glyph`
-// par une icône Breeze : icon.name: "media-playback-start" par exemple.
+// Small round button with a glyph. On KDE you can replace `glyph`
+// with a Breeze icon: icon.name: "media-playback-start" for example.
 AbstractButton {
     id: root
     property string glyph
     property color tint: Theme.textMuted
     property string tip
     property int size: 30
-    property bool active: false   // bouton à bascule : allumé quand actif
+    property bool active: false   // toggle button: lit when active
 
     implicitWidth: size
     implicitHeight: size

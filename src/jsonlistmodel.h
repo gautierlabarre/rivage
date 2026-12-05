@@ -8,10 +8,10 @@
 #include <QJsonObject>
 #include <QVector>
 
-// Liste d'objets JSON identifiés par une clé. update() ne fait que le strict nécessaire (retirer ce qui a disparu,
-// modifier sur place ce qui a changé, insérer le nouveau) : la vue garde ainsi sa position de défilement et ses
-// animations lors des rafraîchissements périodiques. Les classes filles disent comment lire la clé et où
-// arrivent les nouveaux.
+// List of JSON objects identified by a key. update() only does what is needed (remove what is gone,
+// change in place what changed, insert what is new): the view thus keeps its scroll position and its
+// animations across periodic refreshes. Subclasses say how to read the key and where
+// new items go.
 class JsonListModel : public QAbstractListModel
 {
     Q_OBJECT
@@ -26,10 +26,10 @@ public:
 
 protected:
     virtual QString keyOf(const QJsonObject &item) const = 0;
-    // Par défaut les nouveaux sont ajoutés en fin de liste, dans l'ordre reçu
+    // By default new items are appended, in the order received
     virtual bool newItemsFirst() const { return false; }
     virtual void orderNewItems(QVector<QJsonObject> &) const {}
-    virtual void changed() {}   // après chaque update() ou clear()
+    virtual void changed() {}   // after each update() or clear()
 
     QVector<QJsonObject> m_items;
 };

@@ -7,8 +7,8 @@
 
 #include <QStringList>
 
-// Liste générique d'objets JSON : un rôle QML par champ déclaré (fichiers, pairs, trackers du panneau de détails).
-// Les nouveaux arrivent en fin de liste, dans l'ordre reçu.
+// Generic list of JSON objects: one QML role per declared field (files, peers, trackers of the details panel).
+// New items are appended, in the order received.
 class JsonModel : public JsonListModel
 {
     Q_OBJECT

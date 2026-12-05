@@ -1,7 +1,5 @@
 # Rivage
 
-**English** · [Français](README.fr.md)
-
 A small desktop client for `transmission-daemon`, written in C++/Qt 6 + QML, with a KDE Plasma widget.
 
 ## Download
@@ -16,7 +14,7 @@ To publish a release: `git tag v0.1.0 && git push origin v0.1.0`.
 ## Building
 
 Dependencies (Arch / Fedora / Debian, names vary a little):
-- Qt 6: `qt6-base`, `qt6-declarative`, and the translation tools (`lrelease`): `qt6-tools`
+- Qt 6.6 or later: `qt6-base`, `qt6-declarative`, and the translation tools (`lrelease`): `qt6-tools`
   (`-dev` / `-devel` packages on Debian/Fedora)
 - `cmake`, a C++17 compiler, `gettext` (Plasma widget translations; optional)
 
@@ -93,8 +91,8 @@ pointing to a directory containing a `Rivage/` subdirectory with the `.qml` file
 
 ## Translations
 
-Application: source strings are in French (`qsTr`/`tr`), translated in `i18n/rivage_en.ts`;
-`i18n/rivage_fr.ts` only holds the plural forms (`%n`). After adding or changing strings:
+Application: source strings are in English (`qsTr`/`tr`), translated in `i18n/rivage_fr.ts`;
+`i18n/rivage_en.ts` only holds the English plural forms (`%n`). After adding or changing strings:
 
     cmake --build build --target update_translations   # Qt >= 6.7 (otherwise: rivage_lupdate)
 

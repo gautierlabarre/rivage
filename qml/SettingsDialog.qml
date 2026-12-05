@@ -11,7 +11,7 @@ Popup {
     modal: true
     anchors.centerIn: Overlay.overlay
     width: Math.min(460, parent.width - 48)
-    // Défile si la fenêtre est trop basse pour tout afficher
+    // Scrolls if the window is too short to show everything
     height: Math.min(form.implicitHeight + topPadding + bottomPadding, parent.height - 48)
     padding: 20
 
@@ -30,7 +30,7 @@ Popup {
         loadSession()
     }
 
-    // Réglages de session du démon (ceux qui vivent côté Transmission)
+    // Daemon session settings (the ones that live on the Transmission side)
     function loadSession() {
         dirField.text = transmission.downloadDir
         parallelField.text = transmission.queueEnabled ? transmission.queueSize : 0
@@ -41,7 +41,7 @@ Popup {
 
     FolderDialog {
         id: folderDialog
-        title: qsTr("Dossier de sauvegarde des téléchargements")
+        title: qsTr("Download folder")
         onAccepted: dirField.text = decodeURIComponent(selectedFolder.toString().replace(/^file:\/\//, ""))
     }
 
@@ -105,14 +105,14 @@ Popup {
             spacing: 10
 
             Text {
-                text: qsTr("Réglages")
+                text: qsTr("Settings")
                 color: Theme.text
                 font { family: Theme.fontFamily; pixelSize: 17; weight: Font.DemiBold }
                 Layout.bottomMargin: 2
             }
 
-            // ─── Connexion ───
-            SectionTitle { text: qsTr("Connexion à Transmission") }
+            // ─── Connection ───
+            SectionTitle { text: qsTr("Connection to Transmission") }
 
             GridLayout {
                 columns: 2
@@ -120,25 +120,25 @@ Popup {
                 rowSpacing: 10
                 Layout.fillWidth: true
 
-                Label { text: qsTr("Hôte") }
+                Label { text: qsTr("Host") }
                 Field { id: hostField; placeholderText: "localhost" }
                 Label { text: qsTr("Port") }
                 Field { id: portField; placeholderText: "9091"; validator: IntValidator { bottom: 1; top: 65535 } }
-                Label { text: qsTr("Utilisateur") }
-                Field { id: userField; placeholderText: qsTr("(aucun)") }
-                Label { text: qsTr("Mot de passe") }
+                Label { text: qsTr("Username") }
+                Field { id: userField; placeholderText: qsTr("(none)") }
+                Label { text: qsTr("Password") }
                 Field { id: passField; echoMode: TextInput.Password }
             }
-            Check { id: httpsCheck; text: qsTr("Connexion chiffrée (HTTPS)") }
-            Hint { text: qsTr("Transmission ne parle qu'en HTTP : HTTPS suppose un reverse proxy (nginx, Caddy…) devant le démon, avec un certificat reconnu par ce PC. Sans HTTPS, le mot de passe circule en clair sur le réseau.") }
+            Check { id: httpsCheck; text: qsTr("Encrypted connection (HTTPS)") }
+            Hint { text: qsTr("Transmission itself only speaks HTTP: HTTPS requires a reverse proxy (nginx, Caddy…) in front of the daemon, with a certificate this computer trusts. Without HTTPS, the password travels in clear text over the network.") }
 
             Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: Theme.border }
 
-            // ─── Téléchargements (réglages du démon) ───
-            SectionTitle { text: qsTr("Téléchargements") }
+            // ─── Downloads (daemon settings) ───
+            SectionTitle { text: qsTr("Downloads") }
             Hint {
                 visible: !transmission.connected
-                text: qsTr("Connecte-toi à Transmission pour modifier ces réglages.")
+                text: qsTr("Connect to Transmission to change these settings.")
             }
 
             ColumnLayout {
@@ -147,13 +147,13 @@ Popup {
                 enabled: transmission.connected
                 opacity: enabled ? 1 : 0.5
 
-                Label { text: qsTr("Dossier de sauvegarde") }
+                Label { text: qsTr("Download folder") }
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
-                    Field { id: dirField; placeholderText: qsTr("/chemin/vers/le/dossier"); font.family: Theme.monoFamily }
+                    Field { id: dirField; placeholderText: qsTr("/path/to/folder"); font.family: Theme.monoFamily }
                     Button {
-                        text: qsTr("Parcourir…")
+                        text: qsTr("Browse…")
                         onClicked: {
                             if (dirField.text.length > 0) folderDialog.currentFolder = "file://" + dirField.text
                             folderDialog.open()
@@ -163,9 +163,9 @@ Popup {
                         background: Rectangle { radius: Theme.radiusSmall; color: parent.hovered ? Theme.surfaceHover : Theme.surface; border.color: Theme.border }
                     }
                 }
-                Hint { text: qsTr("S'applique aux prochains torrents ajoutés ; ceux déjà dans la liste gardent leur emplacement.") }
+                Hint { text: qsTr("Applies to torrents added from now on; those already in the list keep their location.") }
 
-                Label { text: qsTr("Téléchargements en parallèle (max)") }
+                Label { text: qsTr("Simultaneous downloads (max)") }
                 Field {
                     id: parallelField
                     Layout.maximumWidth: 120
@@ -173,35 +173,35 @@ Popup {
                     validator: IntValidator { bottom: 0; top: 999 }
                     inputMethodHints: Qt.ImhDigitsOnly
                 }
-                Hint { text: qsTr("Au-delà, les torrents attendent leur tour. 0 = pas de limite : tous téléchargent en même temps.") }
+                Hint { text: qsTr("Beyond that, torrents wait in the queue. 0 = no limit: they all download at once.") }
 
-                // Mode lent
+                // Slow mode
                 Check {
                     id: slowCheck
                     Layout.topMargin: 4
-                    text: qsTr("Mode lent")
+                    text: qsTr("Slow mode")
                 }
                 GridLayout {
                     columns: 2
                     columnSpacing: 12
                     rowSpacing: 8
                     Layout.fillWidth: true
-                    Label { text: qsTr("Réception max (ko/s)") }
+                    Label { text: qsTr("Max download (kB/s)") }
                     Field { id: slowDownField; placeholderText: "50"; validator: IntValidator { bottom: 1; top: 10000000 } inputMethodHints: Qt.ImhDigitsOnly }
-                    Label { text: qsTr("Envoi max (ko/s)") }
+                    Label { text: qsTr("Max upload (kB/s)") }
                     Field { id: slowUpField; placeholderText: "50"; validator: IntValidator { bottom: 1; top: 10000000 } inputMethodHints: Qt.ImhDigitsOnly }
                 }
-                Hint { text: qsTr("Quand le mode lent est actif, le débit est plafonné à ces valeurs. Le bouton tortue en haut de la fenêtre l'active ou le désactive d'un clic.") }
+                Hint { text: qsTr("When slow mode is on, speeds are capped at these values. The turtle button at the top of the window turns it on or off.") }
             }
 
             Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: Theme.border }
 
-            // ─── À l'ajout d'un torrent (réglage de Rivage, pas du démon) ───
-            SectionTitle { text: qsTr("À l'ajout d'un torrent") }
+            // ─── When adding a torrent (Rivage setting, not the daemon's) ───
+            SectionTitle { text: qsTr("When adding a torrent") }
 
             Check {
                 id: ignoreCheck
-                text: qsTr("Ne pas télécharger certains fichiers")
+                text: qsTr("Skip some files")
             }
             ColumnLayout {
                 Layout.fillWidth: true
@@ -209,23 +209,23 @@ Popup {
                 enabled: ignoreCheck.checked
                 opacity: enabled ? 1 : 0.5
 
-                Label { text: qsTr("Fichiers à décocher") }
+                Label { text: qsTr("Files to skip") }
                 Field { id: ignoreField; placeholderText: "*.nfo"; font.family: Theme.monoFamily }
-                Hint { text: qsTr("Noms séparés par des espaces ou des virgules ; * remplace n'importe quels caractères, sans tenir compte des majuscules (ex. *.nfo *sample* Thumbs.db). Avec un /, le motif vise le chemin dans le torrent, sans le dossier racine (ex. Sample/* pour tout un sous-dossier).") }
-                Hint { text: qsTr("Appliqué aux torrents ajoutés depuis Rivage (fichier .torrent, magnet, glisser-déposer), dès que la liste des fichiers est connue. Un torrent dont tous les fichiers correspondraient est laissé tel quel. Tu peux recocher un fichier dans Détails → Fichiers.") }
+                Hint { text: qsTr("Names separated by spaces or commas; * matches any characters, case-insensitively (e.g. *.nfo *sample* Thumbs.db). With a /, the pattern matches the path inside the torrent, without the root folder (e.g. Sample/* for a whole subfolder).") }
+                Hint { text: qsTr("Applied to torrents added from Rivage (.torrent file, magnet, drag and drop) as soon as the file list is known. A torrent whose files would all match is left as is. You can re-check a file in Details → Files.") }
             }
 
             Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: Theme.border }
 
-            // ─── Langue de l'interface (réglage de Rivage) ───
-            SectionTitle { text: qsTr("Langue") }
+            // ─── Interface language (Rivage setting) ───
+            SectionTitle { text: qsTr("Language") }
             SegmentedControl {
                 id: languagePick
-                property string value: ""   // "" = langue du système
+                property string value: ""   // "" = system language
                 Layout.fillWidth: true
-                // Les noms de langue restent dans leur propre langue, quelle que soit celle de l'interface
+                // Language names stay in their own language, whatever the interface language
                 model: [
-                    { key: "",   label: qsTr("Langue du système") },
+                    { key: "",   label: qsTr("System language") },
                     { key: "fr", label: "Français" },
                     { key: "en", label: "English" }
                 ]
@@ -238,19 +238,19 @@ Popup {
                 Layout.topMargin: 8
                 Item { Layout.fillWidth: true }
                 Button {
-                    text: qsTr("Annuler")
+                    text: qsTr("Cancel")
                     onClicked: root.close()
                     contentItem: Text { text: parent.text; color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                     background: Item {}
                 }
                 Button {
-                    text: qsTr("Enregistrer")
+                    text: qsTr("Save")
                     leftPadding: 16; rightPadding: 16; topPadding: 8; bottomPadding: 8
                     onClicked: {
                         const newHost = hostField.text.trim() || "localhost"
                         const newPort = parseInt(portField.text) || 9091
-                        // Les réglages de session appartiennent au démon actuellement connecté :
-                        // on ne les envoie pas si l'utilisateur vient de changer d'hôte ou de port.
+                        // Session settings belong to the daemon currently connected:
+                        // they are not sent if the user has just changed the host or port.
                         const sameDaemon = newHost === transmission.host && newPort === transmission.port
                                            && httpsCheck.checked === transmission.https
                         if (transmission.connected && sameDaemon) {

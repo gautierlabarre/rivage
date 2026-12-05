@@ -8,10 +8,10 @@
 #include <QObject>
 #include <QTimer>
 
-// Couleurs sémantiques du schéma KDE actif (kdeglobals) que QPalette n'expose pas :
-// accent, positif (vert), négatif (rouge), neutre (orange), lien.
-// Rechargées automatiquement quand le schéma de couleurs change.
-// Hors KDE (fichier absent) les couleurs sont invalides : Theme.qml prend alors ses valeurs par défaut.
+// Semantic colours of the active KDE scheme (kdeglobals) that QPalette does not expose:
+// accent, positive (green), negative (red), neutral (orange), link.
+// Reloaded automatically when the colour scheme changes.
+// Outside KDE (file missing) the colours are invalid: Theme.qml then uses its default values.
 class KdeColors : public QObject
 {
     Q_OBJECT

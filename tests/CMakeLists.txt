@@ -7,7 +7,7 @@ function(rivage_test name)
     add_executable(${name} ${name}.cpp ${ARGN})
     target_link_libraries(${name} PRIVATE rivage_core Qt6::Test)
     add_test(NAME ${name} COMMAND ${name})
-    # Pas de fenêtre à ouvrir
+    # No window to open
     set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endfunction()
 
@@ -17,8 +17,8 @@ rivage_test(tst_language)
 rivage_test(tst_models)
 rivage_test(tst_client fakedaemon.h)
 
-# La courbe est copiée à l'identique dans le widget Plasma (un paquet Plasma doit être autonome) :
-# on s'assure que les deux fichiers ne divergent pas
+# The graph is copied verbatim into the Plasma widget (a Plasma package must be self-contained):
+# make sure the two files do not diverge
 add_test(NAME sparkline_copies_identical
          COMMAND ${CMAKE_COMMAND} -E compare_files
                  ${PROJECT_SOURCE_DIR}/qml/Sparkline.qml

@@ -8,10 +8,10 @@
 #include <QString>
 #include <QStringList>
 
-// Fichiers à décocher automatiquement à l'ajout d'un torrent. Les motifs viennent de l'utilisateur
-// (« * » et « ? », séparés par des espaces, virgules ou points-virgules, sans tenir compte de la casse).
-// Un motif sans « / » vise le nom du fichier seul ; avec « / », le chemin dans le torrent, dossier racine exclu
-// (Transmission le donne préfixé du nom du torrent : « Film/Sample/a.mkv » -> « Sample/a.mkv »).
+// Files to uncheck automatically when a torrent is added. Patterns come from the user
+// ("*" and "?", separated by spaces, commas or semicolons, case-insensitive).
+// A pattern without "/" targets the file name only; with "/", the path inside the torrent, root folder excluded
+// (Transmission prefixes it with the torrent name: "Film/Sample/a.mkv" -> "Sample/a.mkv").
 class IgnoreRules
 {
 public:
@@ -19,15 +19,15 @@ public:
 
     bool isEmpty() const { return m_rules.isEmpty(); }
 
-    // Indices des fichiers à décocher, parmi les chemins tels que Transmission les donne.
-    // Vide si aucun ne correspond, ou si tous correspondraient (ex. un torrent qui ne contient qu'un .nfo) :
-    // dans ce cas on n'y touche pas.
+    // Indices of the files to uncheck, among the paths as Transmission gives them.
+    // Empty if none matches, or if all of them would (e.g. a torrent that only holds a .nfo):
+    // in that case nothing is touched.
     QList<int> unwanted(const QStringList &paths) const;
 
 private:
     struct Rule {
         QRegularExpression re;
-        bool onPath;   // le motif contient « / » : il vise le chemin dans le torrent plutôt que le nom du fichier
+        bool onPath;   // the pattern contains "/": it targets the path inside the torrent rather than the file name
     };
     QList<Rule> m_rules;
 };
