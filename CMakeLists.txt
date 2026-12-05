@@ -10,6 +10,7 @@ include(GNUInstallDirs)
 
 option(RIVAGE_BUILD_TESTS "Build the tests (then: ctest --test-dir build)" OFF)
 option(RIVAGE_INSTALL_PLASMOID "Also install the Plasma widget (share/plasma/plasmoids)" ON)
+option(RIVAGE_USE_KEYCHAIN "Store the RPC password in the desktop secret store (needs QtKeychain for Qt 6)" ON)
 option(RIVAGE_DEV_QML_DIR "Development: read the .qml files from $RIVAGE_QML_DIR (never enable in a package)" OFF)
 
 find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 LinguistTools)
@@ -28,9 +29,23 @@ add_library(rivage_core STATIC
     src/jsonmodel.h src/jsonmodel.cpp
     src/ignorerules.h src/ignorerules.cpp
     src/language.h src/language.cpp
+    src/secretstore.h src/secretstore.cpp
 )
 target_include_directories(rivage_core PUBLIC src)
 target_link_libraries(rivage_core PUBLIC Qt6::Core Qt6::Gui Qt6::Network)
+
+# RPC password in KWallet / Secret Service rather than in the settings file
+if(RIVAGE_USE_KEYCHAIN)
+    find_package(Qt6Keychain QUIET)
+    if(Qt6Keychain_FOUND)
+        target_link_libraries(rivage_core PUBLIC Qt6Keychain::Qt6Keychain)
+        target_compile_definitions(rivage_core PUBLIC HAVE_QTKEYCHAIN)
+    else()
+        message(WARNING "QtKeychain (Qt 6) not found: the RPC password will be stored in the settings file "
+                        "(owner-only permissions). Install qtkeychain-qt6 / qt6keychain-dev, "
+                        "or pass -DRIVAGE_USE_KEYCHAIN=OFF to silence this warning.")
+    endif()
+endif()
 
 # Optional: lets a double-click select the file in Dolphin
 find_package(Qt6 QUIET COMPONENTS DBus)

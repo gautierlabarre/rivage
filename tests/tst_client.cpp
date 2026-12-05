@@ -67,6 +67,7 @@ private slots:
     void initTestCase()
     {
         QVERIFY(m_settingsDir.isValid() && m_files.isValid());
+        QStandardPaths::setTestModeEnabled(true);   // keeps the password out of the real secret store
         QCoreApplication::setOrganizationName("rivage-tests");
         QCoreApplication::setApplicationName("tst_client");
         QSettings::setDefaultFormat(QSettings::IniFormat);
@@ -513,6 +514,55 @@ private slots:
         c->saveSettings();                     // "Save" without changing anything
         QCOMPARE(c->model()->rowCount(), 1);
         QCOMPARE(c->detailsId(), 1);
+    }
+
+    // ─── Password storage (without a secret store: the settings file, owner-only) ───
+    void savedPasswordIsInAnOwnerOnlyFile()
+    {
+        startClient();
+        c->setUsername("user");
+        c->setPassword("secret");
+        c->saveSettings();
+        QSettings s;
+        QCOMPARE(s.value("rpc/password").toString(), QStringLiteral("secret"));
+        const QFile::Permissions others = QFile::ReadGroup | QFile::WriteGroup | QFile::ReadOther | QFile::WriteOther;
+        QCOMPARE(QFile::permissions(s.fileName()) & others, QFile::Permissions());
+
+        c->setPassword(QString());   // an empty password is removed, not stored
+        c->saveSettings();
+        QVERIFY(!QSettings().contains("rpc/password"));
+    }
+
+    void existingSettingsFileIsRestrictedAtStartup()
+    {
+        {
+            QSettings s;
+            s.setValue("rpc/password", "old");
+            s.sync();
+            QVERIFY(QFile::setPermissions(s.fileName(), QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup
+                                                            | QFile::ReadOther));
+        }
+        startClient();
+        const QFile::Permissions others = QFile::ReadGroup | QFile::WriteGroup | QFile::ReadOther | QFile::WriteOther;
+        QCOMPARE(QFile::permissions(QSettings().fileName()) & others, QFile::Permissions());
+    }
+
+    void requestsWaitForThePassword()
+    {
+        {
+            QSettings s;
+            s.clear();
+            s.setValue("rpc/host", "127.0.0.1");
+            s.setValue("rpc/port", int(d->port()));
+            s.setValue("rpc/username", "user");
+            s.setValue("rpc/password", "secret");
+        }
+        c = std::make_unique<TransmissionClient>();
+        c->addMagnet("magnet:?xt=urn:btih:abc");   // like a link given on the command line: before the password is read
+        QTRY_VERIFY(d->find("torrent-add") >= 0);
+        QVERIFY(!d->served.isEmpty());
+        for (const auto &r : std::as_const(d->served))
+            QCOMPARE(r.authorization, "Basic " + QByteArray("user:secret").toBase64());
     }
 
     void saveSettingsSwitchingDaemonClearsTheList()

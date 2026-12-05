@@ -16,16 +16,18 @@ To publish a release: `git tag v0.1.0 && git push origin v0.1.0`.
 Dependencies (Arch / Fedora / Debian, names vary a little):
 - Qt 6.6 or later: `qt6-base`, `qt6-declarative`, and the translation tools (`lrelease`): `qt6-tools`
   (`-dev` / `-devel` packages on Debian/Fedora)
+- QtKeychain for Qt 6, to keep the RPC password in KWallet / GNOME Keyring (recommended; without it the password
+  is stored in the settings file, readable by your user only)
 - `cmake`, a C++17 compiler, `gettext` (Plasma widget translations; optional)
 
 On Debian/Ubuntu/KDE neon:
 
-    sudo apt install cmake g++ gettext qt6-base-dev qt6-declarative-dev qt6-tools-dev qt6-l10n-tools \
+    sudo apt install cmake g++ gettext qt6-base-dev qt6-declarative-dev qt6-tools-dev qt6-l10n-tools qtkeychain-qt6-dev \
       qml6-module-qtquick-controls qml6-module-qtquick-layouts \
       qml6-module-qtquick-dialogs qml6-module-qtquick-window qml6-module-qtcore
 
-On Arch: `sudo pacman -S cmake gettext qt6-base qt6-declarative qt6-tools`
-On Fedora: `sudo dnf install cmake gcc-c++ gettext qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qttools-devel`
+On Arch: `sudo pacman -S cmake gettext qt6-base qt6-declarative qt6-tools qtkeychain-qt6`
+On Fedora: `sudo dnf install cmake gcc-c++ gettext qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qttools-devel qtkeychain-qt6-devel`
 
 Then:
 
@@ -57,6 +59,11 @@ Transmission only speaks HTTP: with a remote daemon, the password travels in cle
 TLS reverse proxy (nginx, Caddy…), tick "Encrypted connection (HTTPS)"; the certificate must be trusted by the system.
 If Transmission runs in a container or on another machine, check in its `settings.json` that `rpc-whitelist` allows
 your IP (or `rpc-whitelist-enabled: false` with a password), and that port 9091 is published.
+
+The password is kept in the desktop's secret store (KWallet, GNOME Keyring…) when Rivage is built with QtKeychain and
+one is running. Otherwise it goes to `~/.config/rivage/rivage.conf`, which Rivage restricts to your user (mode 0600).
+A password saved there by an older version moves to the secret store on the next start.
+The Plasma widget keeps its own copy of the connection settings, password included, in Plasma's configuration.
 
 ## Changing the look
 
@@ -104,7 +111,6 @@ compiled by CMake and installed as `share/locale/fr/LC_MESSAGES/plasma_applet_or
 
 ## Ideas for later
 
-- Password in KWallet (currently stored in clear text in `~/.config/rivage/rivage.conf`)
 - System tray icon and KDE notifications when a download finishes
 - Choosing the folder when adding
 - Breeze icons instead of glyphs (`icon.name` in `IconButton.qml`)

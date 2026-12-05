@@ -20,6 +20,7 @@ public:
     struct Request {
         QString method;
         QJsonObject args;
+        QByteArray authorization;   // "Authorization" header, empty without credentials
     };
     using Handler = std::function<QJsonObject(const QJsonObject &args)>;
 
@@ -97,11 +98,12 @@ private:
         if (headerEnd < 0) return;
         const QByteArray headers = buf.left(headerEnd);
         int length = 0;
-        QByteArray sid;
+        QByteArray sid, authorization;
         for (const QByteArray &line : headers.split('\n')) {
             const QByteArray l = line.trimmed();
             if (l.toLower().startsWith("content-length:")) length = l.mid(15).trimmed().toInt();
             if (l.toLower().startsWith("x-transmission-session-id:")) sid = l.mid(26).trimmed();
+            if (l.toLower().startsWith("authorization:")) authorization = l.mid(14).trimmed();
         }
         if (buf.size() < headerEnd + 4 + length) return;
         const QByteArray body = buf.mid(headerEnd + 4, length);
@@ -115,7 +117,7 @@ private:
         const QJsonObject req = QJsonDocument::fromJson(body).object();
         const QString method = req.value("method").toString();
         const QJsonObject args = req.value("arguments").toObject();
-        served.append({method, args});
+        served.append({method, args, authorization});
         const QJsonObject reply = handlers.contains(method) ? handlers.value(method)(args) : defaultReply(method, args);
         respond(s, 200, "OK", QJsonDocument(reply).toJson(QJsonDocument::Compact));
     }

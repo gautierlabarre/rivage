@@ -30,13 +30,30 @@ jobs:
             cmake ninja-build g++ file \
             libgl1-mesa-dev libegl1 libxkbcommon-x11-0 libdbus-1-3 \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
-            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 \
+            libsecret-1-dev
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
           version: ${{ env.QT_VERSION }}
           cache: true
+
+      # QtKeychain keeps the RPC password in KWallet / Secret Service. Ubuntu has no build for the Qt installed above,
+      # so build it here, at a pinned commit, into the Qt prefix (found by CMake, then bundled by linuxdeploy).
+      - name: Build QtKeychain
+        env:
+          QTKEYCHAIN_TAG: "0.18.0"
+          QTKEYCHAIN_COMMIT: e86bc3cbb50b172be61ed857803a372412b6ad85
+        run: |
+          git clone --depth 1 --branch "$QTKEYCHAIN_TAG" https://github.com/frankosterfeld/qtkeychain.git /tmp/qtkeychain
+          test "$(git -C /tmp/qtkeychain rev-parse HEAD)" = "$QTKEYCHAIN_COMMIT"
+          cmake -S /tmp/qtkeychain -B /tmp/qtkeychain/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_WITH_QT6=ON \
+            -DBUILD_TRANSLATIONS=OFF -DBUILD_TEST_APPLICATION=OFF \
+            -DCMAKE_INSTALL_PREFIX="$QT_ROOT_DIR" -DCMAKE_INSTALL_LIBDIR=lib
+          cmake --build /tmp/qtkeychain/build
+          cmake --install /tmp/qtkeychain/build
 
       - name: Configure
         run: >
@@ -45,6 +62,9 @@ jobs:
           -DCMAKE_INSTALL_PREFIX=/usr
           -DRIVAGE_BUILD_TESTS=ON
           -DRIVAGE_INSTALL_PLASMOID=OFF
+
+      - name: Check that QtKeychain is used
+        run: grep -q '^Qt6Keychain_DIR:PATH=/' build/CMakeCache.txt
 
       - name: Build
         run: cmake --build build

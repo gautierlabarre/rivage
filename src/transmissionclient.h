@@ -16,6 +16,7 @@
 
 class TorrentModel;
 class JsonModel;
+class SecretStore;
 
 // Display formats for QML (sizes, speeds, durations), translated. Accessed through `transmission.format`: the binding
 // then depends on this property and is recomputed when the language changes (a direct call to a C++ function would
@@ -242,6 +243,10 @@ private:
     bool m_https = false;
     QString m_user;
     QString m_pass;
+    SecretStore *m_secrets = nullptr;
+    bool m_passwordLoaded = false;   // read from the secret store (or the settings file)
+    bool m_passwordEdited = false;   // changed in the settings before it was loaded: keep the new one
+    QList<std::function<void()>> m_waitingForPassword;   // requests made before the password was loaded
     bool m_connected = false;
     QString m_lastError;
     qint64 m_down = 0;

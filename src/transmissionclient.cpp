@@ -5,6 +5,7 @@
 #include "torrentmodel.h"
 #include "jsonmodel.h"
 #include "ignorerules.h"
+#include "secretstore.h"
 
 #include <QClipboard>
 #include <QDesktopServices>
@@ -26,6 +27,8 @@
 #include <QSettings>
 #include <QUrl>
 
+#include <utility>
+
 TransmissionClient::TransmissionClient(QObject *parent)
     : QObject(parent)
     , m_format(new Formatter(this))
@@ -40,8 +43,6 @@ TransmissionClient::TransmissionClient(QObject *parent)
     m_port = s.value("rpc/port", m_port).toInt();
     m_https = s.value("rpc/https", m_https).toBool();
     m_user = s.value("rpc/username").toString();
-    // Prototype: password in the config file. To be moved to KWallet.
-    m_pass = s.value("rpc/password").toString();
     m_appliedHost = m_host;
     m_appliedPort = m_port;
     m_appliedHttps = m_https;
@@ -53,8 +54,23 @@ TransmissionClient::TransmissionClient(QObject *parent)
 
     m_timer.setInterval(2000);
     connect(&m_timer, &QTimer::timeout, this, &TransmissionClient::refresh);
-    m_timer.start();
-    QTimer::singleShot(0, this, &TransmissionClient::refresh);
+
+    // The password comes from the secret store (or the settings file): nothing is sent to the daemon before it is
+    // known, otherwise the first requests would fail with 401
+    m_secrets = new SecretStore(this);
+    connect(m_secrets, &SecretStore::loaded, this, [this](const QString &password) {
+        if (!m_passwordEdited)
+            m_pass = password;
+        m_passwordLoaded = true;
+        emit configChanged();
+        // Actions requested in the meantime (a magnet link given on the command line…)
+        const auto waiting = std::exchange(m_waitingForPassword, {});
+        for (const auto &request : waiting)
+            request();
+        m_timer.start();
+        refresh();
+    });
+    m_secrets->load();
 
     // The details panel refreshes less often than the list: its request is much heavier
     m_detailsTimer.setInterval(5000);
@@ -85,7 +101,7 @@ void TransmissionClient::setHost(const QString &h) { if (h != m_host) { m_host =
 void TransmissionClient::setPort(int p) { if (p != m_port) { m_port = p; m_sessionId.clear(); emit configChanged(); } }
 void TransmissionClient::setHttps(bool on) { if (on != m_https) { m_https = on; m_sessionId.clear(); emit configChanged(); } }
 void TransmissionClient::setUsername(const QString &u) { if (u != m_user) { m_user = u; emit configChanged(); } }
-void TransmissionClient::setPassword(const QString &p) { if (p != m_pass) { m_pass = p; emit configChanged(); } }
+void TransmissionClient::setPassword(const QString &p) { m_passwordEdited = true; if (p != m_pass) { m_pass = p; emit configChanged(); } }
 
 void TransmissionClient::saveSettings()
 {
@@ -94,7 +110,9 @@ void TransmissionClient::saveSettings()
     s.setValue("rpc/port", m_port);
     s.setValue("rpc/https", m_https);
     s.setValue("rpc/username", m_user);
-    s.setValue("rpc/password", m_pass);
+    s.sync();
+    SecretStore::restrictSettingsFile();
+    m_secrets->store(m_pass);
     // The displayed list belongs to a daemon: it is only cleared when switching to another one (not for a mere
     // credentials change or a "Save" without changes)
     if (m_host != m_appliedHost || m_port != m_appliedPort || m_https != m_appliedHttps) {
@@ -134,6 +152,10 @@ QUrl TransmissionClient::rpcUrl() const
 
 void TransmissionClient::call(const QString &method, const QJsonObject &args, Callback cb, ErrorCallback err, int retries)
 {
+    if (!m_passwordLoaded) {
+        m_waitingForPassword.append([=] { call(method, args, cb, err, retries); });
+        return;
+    }
     QNetworkRequest req(rpcUrl());
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     req.setTransferTimeout(8000);
@@ -197,6 +219,8 @@ void TransmissionClient::retranslate()
 
 void TransmissionClient::refresh()
 {
+    if (!m_passwordLoaded)
+        return;   // the first refresh follows the password
     static const QJsonArray fields{
         "id", "name", "status", "percentDone", "rateDownload", "rateUpload", "eta", "sizeWhenDone",
         "uploadRatio", "peersConnected", "error", "errorString", "addedDate",
